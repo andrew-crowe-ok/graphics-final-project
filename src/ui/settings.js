@@ -29,7 +29,7 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
   function updateCameraLabel() {
     const nextName = CAMERAS[(cameraIndex + 1) % CAMERAS.length].name;
     cameraBtn.textContent = isCompact()
-      ? `🎥 ${nextName.replace(/ Cam$/, "")}`
+      ? `Cam: ${nextName.replace(/ Cam$/, "")}`
       : `${nextName} (C)`;
   }
 
@@ -48,16 +48,22 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
     toggleCamera();
     cameraBtn.blur();
   });
-  difficultySlider.addEventListener("input", () => {
-    game.difficulty = difficultySlider.value / 10;
-    difficultyValue.textContent = difficultySlider.value;
-  });
+  const difficultyHint = document.getElementById("difficultyHint");
+  function syncDifficulty() {
+    const level = Number(difficultySlider.value);
+    game.difficulty = level / 10;
+    difficultyValue.textContent = String(level);
+    if (difficultyHint) difficultyHint.textContent = `Gate aim assist: ${Math.round((1 - game.difficulty) * 100)}%`;
+  }
+  difficultySlider.addEventListener("input", syncDifficulty);
   difficultySlider.addEventListener("change", () => difficultySlider.blur());
-  game.difficulty = difficultySlider.value / 10;
+  syncDifficulty();
 
   let musicEnabled = true;
   function updateMusicToggle() {
-    musicToggle.textContent = musicEnabled ? "Music On (M)" : "Music Off (M)";
+    musicToggle.innerHTML = musicEnabled
+      ? `Music On <span class="key-hint">(M)</span>`
+      : `Music Off <span class="key-hint">(M)</span>`;
     musicToggle.setAttribute("aria-pressed", String(musicEnabled));
   }
   function toggleMusic() {
@@ -80,7 +86,9 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
 
   let sfxEnabled = true;
   function updateSfxToggle() {
-    sfxToggle.textContent = sfxEnabled ? "SFX On (X)" : "SFX Off (X)";
+    sfxToggle.innerHTML = sfxEnabled
+      ? `SFX On <span class="key-hint">(X)</span>`
+      : `SFX Off <span class="key-hint">(X)</span>`;
     sfxToggle.setAttribute("aria-pressed", String(sfxEnabled));
   }
   function toggleSfx() {

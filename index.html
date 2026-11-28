@@ -36,14 +36,14 @@
     <div id="optionsExtras" hidden>
       <!-- Audio -->
       <div class="setting" id="musicSetting">
-        <button id="musicToggle" type="button" aria-pressed="true" title="Toggle music (M)">Music On (M)</button>
+        <button id="musicToggle" type="button" aria-pressed="true" title="Toggle music (M)">Music On <span class="key-hint">(M)</span></button>
         <input id="musicVolume" type="range" min="0" max="1" step="0.01" value="0.25"
                aria-label="Music volume">
         <output id="musicVolumeValue" for="musicVolume">25%</output>
       </div>
 
       <div class="setting" id="sfxSetting">
-        <button id="sfxToggle" type="button" aria-pressed="true" title="Toggle SFX (X)">SFX On (X)</button>
+        <button id="sfxToggle" type="button" aria-pressed="true" title="Toggle SFX (X)">SFX On <span class="key-hint">(X)</span></button>
         <input id="sfxVolume" type="range" min="0" max="1" step="0.01" value="0.8"
                aria-label="SFX volume">
         <output id="sfxVolumeValue" for="sfxVolume">80%</output>
@@ -67,11 +67,14 @@
 
       <details id="escherControls">
 
-        <summary>Conformal Mapping</summary>
+        <summary>
+          <span>Conformal Mapping</span>
+          <span class="opt-badge" id="escherBadge">ON</span>
+        </summary>
 
-        <label style="display:block; margin-top:10px;">
+        <label class="escher-toggle">
           <input type="checkbox" id="escherEnabled" checked>
-          Enable mapping (E)
+          <span>Enable mapping <kbd>E</kbd></span>
         </label>
 
         <div class="escherRow">

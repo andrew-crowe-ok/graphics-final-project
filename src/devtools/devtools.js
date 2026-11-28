@@ -26,59 +26,89 @@ const devTools = (() => {
   const panel = document.createElement("div");
   panel.id = "optionsPanel";
   panel.innerHTML = `
-    <div class="opt-section" id="optAudioSection"></div>
-    <div class="opt-section" id="optVisualSection">
-      <div class="dev-row">
-        <span>Floor (F)</span>
-        <div class="dev-swatches" id="devFloors">
-          <button class="active" title="Circuit (F)" style="background-image: url(textures/thumbs/circuit.png)"></button>
-          <button title="Conformal (F)" style="background-image: url(textures/thumbs/conformal.png)"></button>
+    <div class="opt-header">
+      <span class="opt-title">Options</span>
+      <button id="optionsClose" type="button" title="Close (O / Esc)" aria-label="Close options">✕</button>
+    </div>
+
+    <div class="opt-body">
+      <section class="opt-section" id="optAudioSection" aria-label="Audio">
+        <div class="opt-heading">Audio</div>
+      </section>
+
+      <section class="opt-section" id="optVisualSection" aria-label="Visual">
+        <div class="opt-heading">Visual</div>
+        <div class="opt-row">
+          <span class="opt-label">Floor <kbd>F</kbd></span>
+          <div class="dev-swatches" id="devFloors">
+            <button class="active" title="Circuit (F)" style="background-image: url(textures/thumbs/circuit.png)">
+              <span>Circuit</span>
+            </button>
+            <button title="Conformal (F)" style="background-image: url(textures/thumbs/conformal.png)">
+              <span>Conformal</span>
+            </button>
+          </div>
         </div>
-      </div>
-      <div class="dev-row">
-        <span>Mirror</span>
-        <input id="devMirror" type="range" min="0" max="1" step="0.05" value="0.25">
-        <output id="devMirrorValue">0.25</output>
-      </div>
-      <div class="dev-btns" id="devPalettes" title="Cycle palette (K)">
-        <button data-palette="-1" class="active">Auto (K)</button>
-        <button data-palette="0">Blue</button>
-        <button data-palette="1">Pink</button>
-        <button data-palette="2">Amber</button>
-      </div>
-      <div class="dev-checks">
-        <label><input id="devBloom" type="checkbox" checked> Bloom (B)</label>
-        <label><input id="devTrail" type="checkbox" checked> Trail (T)</label>
-        <label><input id="devShadows" type="checkbox" checked> Shadows (G)</label>
-      </div>
+        <label class="dev-row">
+          <span class="opt-label">Mirror</span>
+          <input id="devMirror" type="range" min="0" max="1" step="0.05" value="0.25">
+          <output id="devMirrorValue">0.25</output>
+        </label>
+        <div class="opt-sublabel">Palette <kbd>K</kbd></div>
+        <div class="dev-btns" id="devPalettes" title="Cycle palette (K)">
+          <button data-palette="-1" class="active">Auto</button>
+          <button data-palette="0"><i class="swatch-dot blue"></i>Blue</button>
+          <button data-palette="1"><i class="swatch-dot pink"></i>Pink</button>
+          <button data-palette="2"><i class="swatch-dot amber"></i>Amber</button>
+        </div>
+        <div class="dev-checks">
+          <label><input id="devBloom" type="checkbox" checked><span>Bloom <kbd>B</kbd></span></label>
+          <label><input id="devTrail" type="checkbox" checked><span>Trail <kbd>T</kbd></span></label>
+          <label><input id="devShadows" type="checkbox" checked><span>Shadows <kbd>G</kbd></span></label>
+        </div>
+      </section>
+
+      <section class="opt-section" id="optGameplaySection" aria-label="Gameplay">
+        <div class="opt-heading">Gameplay</div>
+        <div id="difficultySlot"></div>
+        <div class="opt-hint" id="difficultyHint">Gate aim assist: 70%</div>
+        <div class="dev-row speed-row">
+          <span class="opt-label">Speed</span>
+          <input id="devSpeed" type="range" min="0.05" max="2" step="0.05" value="1">
+          <output id="devSpeedValue">1.00x</output>
+          <button id="devSpeedReset" type="button" class="mini-btn" title="Reset speed to 1x">1x</button>
+        </div>
+        <div class="dev-btns">
+          <button id="devPause" type="button">Pause <span class="key-hint">(P)</span></button>
+        </div>
+      </section>
+
+      <section class="opt-section" id="optDebugSection" aria-label="Debug">
+        <div class="opt-heading">Debug</div>
+        <div class="opt-sublabel">Drop Ball</div>
+        <div class="dev-btns drop-btns">
+          <button data-drop="0" type="button" title="Drop on Level 1 (1)">L1 <span class="key-hint">(1)</span></button>
+          <button data-drop="1" type="button" title="Drop on Level 2 (2)">L2 <span class="key-hint">(2)</span></button>
+          <button data-drop="2" type="button" title="Drop on Level 3 (3)">L3 <span class="key-hint">(3)</span></button>
+          <button data-drop="plunger" type="button" title="Reset to plunger (0)">Plunger <span class="key-hint">(0)</span></button>
+        </div>
+        <div class="dev-btns">
+          <button id="devStep" type="button">+1 Frame <span class="key-hint">(.)</span></button>
+        </div>
+        <div id="devStats"></div>
+      </section>
     </div>
-    <div class="opt-section" id="optSimSection">
-      <div class="dev-row">
-        <span>Speed</span>
-        <input id="devSpeed" type="range" min="0.05" max="2" step="0.05" value="1">
-        <output id="devSpeedValue">1.00x</output>
-      </div>
-      <div class="dev-btns">
-        <button id="devPause">Pause (P)</button>
-        <button id="devStep">+1 Frame (.)</button>
-        <button id="devSpeedReset">1x</button>
-      </div>
-      <div class="dev-btns">
-        <button data-drop="0" title="Drop on Level 1 (1)">L1 (1)</button>
-        <button data-drop="1" title="Drop on Level 2 (2)">L2 (2)</button>
-        <button data-drop="2" title="Drop on Level 3 (3)">L3 (3)</button>
-        <button data-drop="plunger" title="Reset to plunger (0)">Plunger (0)</button>
-      </div>
-    </div>
-    <div id="devStats"></div>
   `;
 
   const audioSection = panel.querySelector("#optAudioSection");
   const visualSection = panel.querySelector("#optVisualSection");
-  for (const id of ["musicSetting", "sfxSetting", "difficulty"]) {
+  const difficultySlot = panel.querySelector("#difficultySlot");
+  for (const id of ["musicSetting", "sfxSetting"]) {
     const el = document.getElementById(id);
     if (el) audioSection.appendChild(el);
   }
+  const difficultyEl = document.getElementById("difficulty");
+  if (difficultyEl) difficultySlot.replaceWith(difficultyEl);
   const escherEl = document.getElementById("escherControls");
   if (escherEl) visualSection.appendChild(escherEl);
   document.getElementById("optionsExtras")?.remove();
@@ -147,7 +177,9 @@ const devTools = (() => {
 
   function setPaused(p) {
     state.paused = Boolean(p);
-    pauseBtn.textContent = state.paused ? "Resume (P)" : "Pause (P)";
+    pauseBtn.innerHTML = state.paused
+      ? `Resume <span class="key-hint">(P)</span>`
+      : `Pause <span class="key-hint">(P)</span>`;
     pauseBtn.classList.toggle("active", state.paused);
   }
 
@@ -168,6 +200,7 @@ const devTools = (() => {
   }
 
   btn.addEventListener("click", () => toggle());
+  panel.querySelector("#optionsClose").addEventListener("click", () => toggle(false));
   floorBtns.forEach((b, i) => b.addEventListener("click", () => { setFloor(i); b.blur(); }));
   mirrorInput.addEventListener("input", () => setMirror(mirrorInput.value));
   mirrorInput.addEventListener("change", () => mirrorInput.blur());
