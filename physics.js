@@ -139,6 +139,9 @@ function flipperTip(f, angle = f.angle) {
 const game = {
   ball: { p: [0, 0], v: [0, 0], rotation: identity() },
   score: 0,
+  combo:0,
+  comboTimer:0,
+  multiplier:1,
   balls: 3,
   field: 0,
   tilt: [0, 0],
@@ -151,6 +154,17 @@ const game = {
   launch: 0,
   sounds: new Set(),
 };
+function resetCombo() {
+  game.combo = 0;
+  game.comboTimer = 0;
+  game.multiplier = 1;
+}
+function registerBumperHit(points) {
+  game.combo++;
+  game.comboTimer = 2;
+  game.multiplier = Math.min(5, 1+Math.floor((game.combo-1)/2));
+  game.score += points * game.multiplier;
+}
 
 const ballOnPlunger = () => game.ball.p[0] > LANE_X && game.ball.p[1] < 2;
 
@@ -167,6 +181,7 @@ function resetBall() {
 function newGame() {
   game.score = 0;
   game.balls = 3;
+  resetCombo();
   resetBall();
 }
 
@@ -237,7 +252,7 @@ function collideBumpers(ball) {
       ball.v[1] += (bp.kick - vn) * n[1] / len;
     }
     if (!bp.touching) {
-      game.score += bp.points;
+      registerBumperHit(bp.points);
       bp.lit = 0.15;
       bp.touching = true;
       game.sounds.add("bumper");
@@ -323,6 +338,10 @@ function moveFlippers(dt) {
 
 function stepPhysics(dt) {
   if (!(dt > 0)) return;
+  if(game.comboTimer > 0) {
+    game.comboTimer -= dt;
+    if(game.comboTimer <= 0) resetCombo();
+  }
   const h = dt / SUBSTEPS;
   const ball = game.ball;
 
@@ -332,7 +351,6 @@ function stepPhysics(dt) {
   const tiltTarget = [right - left + game.tiltStick[0], up - down + game.tiltStick[1]]
     .map(d => TILT_MAX * Math.max(-1, Math.min(1, d)));
   game.tilt = game.tilt.map((t, i) => approach(t, tiltTarget[i], TILT_SPEED * dt));
-  for (const bp of table.bumpers) bp.lit = Math.max(0, bp.lit - dt);
   for (const a of table.arrows) a.lit = Math.max(0, a.lit - dt);
 
   for (let i = 0; i < SUBSTEPS; i++) {
@@ -362,6 +380,7 @@ function stepPhysics(dt) {
 
   if (game.state !== "over" && ball.p[1] < -BALL_RADIUS * 2) {
     game.balls--;
+    resetCombo();
     if (game.balls > 0) resetBall();
     else game.state = "over";
   }

@@ -1694,4 +1694,3 @@ function render(dt, insets, ballCam, zoom, dev = {}) {
 
   gl.enable(gl.DEPTH_TEST);
 }
-
