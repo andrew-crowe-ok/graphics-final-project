@@ -13,6 +13,7 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
   const musicVolumeValue = document.getElementById("musicVolumeValue");
   const uiDock = document.getElementById("uiDock");
   const cameraRow = document.getElementById("cameraRow");
+  const helpBtn = document.getElementById("helpBtn");
   const settingsDrawer = document.getElementById("settingsDrawer");
   const settingsBtn = document.getElementById("settingsBtn");
   const escherControls = document.getElementById("escherControls");
@@ -20,9 +21,12 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
   let zoom = 1;
   let screenInsets = { top: 0, bottom: 0 };
 
+  const narrowQuery = matchMedia("(max-width: 720px)");
+  const isCompact = () => document.body.classList.contains("touch") || narrowQuery.matches;
+
   function updateCameraLabel() {
     const nextName = CAMERAS[(cameraIndex + 1) % CAMERAS.length].name;
-    cameraBtn.textContent = document.body.classList.contains("touch")
+    cameraBtn.textContent = isCompact()
       ? `🎥 ${nextName.replace(/ Cam$/, "")}`
       : `${nextName} (C)`;
   }
@@ -65,7 +69,7 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
   updateMusicToggle();
 
   window.addEventListener("wheel", event => {
-    if (help.open) return;
+    if (help.open || (event.target instanceof Element && event.target.closest("#uiDock, #help"))) return;
     event.preventDefault();
     zoom = Math.min(4, Math.max(0.5, zoom * Math.exp(-event.deltaY * 0.002)));
   }, { passive: false });
@@ -76,7 +80,7 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
   canvas.addEventListener("dblclick", () => setCamera(cameraIndex));
 
   function measureInsets() {
-    const rects = [...document.querySelectorAll("#hud, #cameraRow, body:not(.touch) .setting, body:not(.touch) #helpBtn, #cameraBtn, .pad, #touchLaunch, #touchTilt")]
+    const rects = [...document.querySelectorAll("#hud, #cameraRow, .pad, #touchLaunch, #touchTilt")]
       .map(element => element.getBoundingClientRect()).filter(rect => rect.height > 0);
     const height = window.innerHeight;
     const padsBeside = document.body.classList.contains("touch") && window.innerWidth > height;
@@ -85,20 +89,25 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
       bottom: padsBeside ? 0 : Math.max(0, ...rects.filter(rect => rect.top >= height / 2).map(rect => height - rect.top)),
     };
   }
-  window.addEventListener("resize", measureInsets);
+  window.addEventListener("resize", () => {
+    syncMobileControls();
+    measureInsets();
+  });
 
   function updateDevLabel() {
     const button = document.getElementById("devBtn");
-    const touch = document.body.classList.contains("touch");
-    button.textContent = touch ? "🛠 Dev" : "🛠 Dev (`)";
-    button.classList.toggle("active", touch && devTools.state.open);
+    button.textContent = isCompact() ? "🛠 Dev" : "🛠 Dev (`)";
+    button.classList.toggle("active", devTools.state.open);
   }
 
   function syncMobileControls() {
-    const touch = document.body.classList.contains("touch");
-    if (touch) cameraRow.insertBefore(cameraBtn, settingsBtn);
-    else if (cameraBtn.parentElement !== settingsDrawer) settingsDrawer.insertBefore(cameraBtn, escherControls);
-    escherControls.open = !touch;
+    const compact = isCompact();
+    if (compact) {
+      escherControls.open = false;
+      if (helpBtn.parentElement !== settingsDrawer) settingsDrawer.insertBefore(helpBtn, escherControls);
+    } else if (helpBtn.parentElement !== cameraRow) {
+      cameraRow.insertBefore(helpBtn, settingsBtn);
+    }
     updateCameraLabel();
     updateDevLabel();
   }

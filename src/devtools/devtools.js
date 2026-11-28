@@ -67,8 +67,13 @@ const devTools = (() => {
     <div id="devStats"></div>
   `;
 
-  document.body.append(btn, panel);
-  document.getElementById("cameraRow").appendChild(btn);
+  const cameraRow = document.getElementById("cameraRow");
+  if (cameraRow) {
+    cameraRow.appendChild(btn);
+    cameraRow.after(panel);
+  } else {
+    document.body.append(btn, panel);
+  }
 
   const speedInput = panel.querySelector("#devSpeed");
   const speedOutput = panel.querySelector("#devSpeedValue");
@@ -92,6 +97,7 @@ const devTools = (() => {
   function toggle(force) {
     state.open = typeof force === "boolean" ? force : !state.open;
     panel.classList.toggle("open", state.open);
+    btn.classList.toggle("active", state.open);
     btn.blur();
   }
 

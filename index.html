@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#020a1c">
   <title>Pinball</title>
 
-  <link rel="stylesheet" href="styles/main.css">
   <link rel="stylesheet" href="src/devtools/devtools.css">
+  <link rel="stylesheet" href="styles/main.css">
 </head>
 
 <body>
@@ -29,6 +29,8 @@
   <div id="uiDock">
 
     <div id="cameraRow">
+      <button id="cameraBtn" type="button">Table Cam (C)</button>
+      <button id="helpBtn" type="button">Controls (H)</button>
       <button id="settingsBtn" type="button" aria-expanded="false">⚙ Tune</button>
     </div>
 
@@ -53,16 +55,11 @@
         <output id="difficultyValue">5</output>
       </label>
 
-      <!-- Help -->
-      <button id="helpBtn">Controls (H)</button>
-
-      <button id="cameraBtn">Table Cam (C)</button>
-
       <!-- ===================================
            CONFORMAL MAPPING
            =================================== -->
 
-      <details id="escherControls" open>
+      <details id="escherControls">
 
         <summary>Conformal Mapping</summary>
 
