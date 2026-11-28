@@ -176,71 +176,74 @@
 
   <dialog id="help">
 
-    <h2>Controls</h2>
+    <div class="help-header">
+      <div>
+        <h2>Controls</h2>
+        <p class="help-subtitle keys">Press <kbd>H</kbd> or <kbd>Esc</kbd> to return to the table</p>
+      </div>
+      <form method="dialog">
+        <button class="help-close" aria-label="Close controls">✕</button>
+      </form>
+    </div>
 
-    <dl class="keys">
-      <dt>Z, &larr;, Left Shift</dt>
-      <dd>Left flipper</dd>
+    <div class="help-body">
+      <div class="help-grid keys">
+        <section class="help-card">
+          <h3>Play</h3>
+          <ul class="help-list">
+            <li><span>Left flipper</span><span class="key-group"><kbd>Z</kbd><kbd>&larr;</kbd><kbd>L Shift</kbd></span></li>
+            <li><span>Right flipper</span><span class="key-group"><kbd>/</kbd><kbd>&rarr;</kbd><kbd>R Shift</kbd></span></li>
+            <li><span>Charge &amp; launch</span><span class="key-group"><kbd>Space</kbd><kbd>&darr;</kbd></span></li>
+            <li><span>Tilt table</span><span class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></li>
+          </ul>
+        </section>
 
-      <dt>/, &rarr;, Right Shift</dt>
-      <dd>Right flipper</dd>
+        <section class="help-card">
+          <h3>Camera</h3>
+          <ul class="help-list">
+            <li><span>Next camera</span><span class="key-group"><kbd>C</kbd></span></li>
+            <li><span>Orbit view</span><span class="key-group"><kbd class="mouse">Drag</kbd></span></li>
+            <li><span>Zoom in / out</span><span class="key-group"><kbd class="mouse">Scroll</kbd></span></li>
+            <li><span>Reset camera</span><span class="key-group"><kbd class="mouse">Double-click</kbd></span></li>
+          </ul>
+        </section>
 
-      <dt>Space, &darr;</dt>
-      <dd>Hold to charge, release to launch</dd>
+        <section class="help-card">
+          <h3>Options &amp; Audio</h3>
+          <ul class="help-list">
+            <li><span>Open / close Options</span><span class="key-group"><kbd>O</kbd></span></li>
+            <li><span>Toggle Music</span><span class="key-group"><kbd>M</kbd></span></li>
+            <li><span>Toggle SFX</span><span class="key-group"><kbd>X</kbd></span></li>
+            <li><span>Pause / resume</span><span class="key-group"><kbd>P</kbd></span></li>
+            <li><span>Step +1 frame</span><span class="key-group"><kbd>.</kbd></span></li>
+          </ul>
+        </section>
 
-      <dt>W A S D</dt>
-      <dd>Tilt the table</dd>
+        <section class="help-card">
+          <h3>Visual &amp; Debug</h3>
+          <ul class="help-list">
+            <li><span>Cycle floor</span><span class="key-group"><kbd>F</kbd></span></li>
+            <li><span>Cycle palette</span><span class="key-group"><kbd>K</kbd></span></li>
+            <li><span>Conformal sky</span><span class="key-group"><kbd>E</kbd></span></li>
+            <li><span>Bloom / Trail / Shadows</span><span class="key-group"><kbd>B</kbd><kbd>T</kbd><kbd>G</kbd></span></li>
+            <li><span>Drop L1–L3 / Plunger <small>(Options open)</small></span><span class="key-group"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>0</kbd></span></li>
+          </ul>
+        </section>
+      </div>
 
-      <dt>C</dt>
-      <dd>Next camera</dd>
+      <section class="help-card touch">
+        <h3>Touch Controls</h3>
+        <ul class="help-list">
+          <li><span>Left flipper</span><span class="key-group"><kbd class="mouse">Left half</kbd></span></li>
+          <li><span>Right flipper</span><span class="key-group"><kbd class="mouse">Right half</kbd></span></li>
+          <li><span>Charge &amp; launch</span><span class="key-group"><kbd class="mouse">Hold LAUNCH</kbd></span></li>
+          <li><span>Tilt table</span><span class="key-group"><kbd class="mouse">Drag TILT stick</kbd></span></li>
+        </ul>
+      </section>
+    </div>
 
-      <dt>O</dt>
-      <dd>Open / close Options</dd>
-
-      <dt>M / X</dt>
-      <dd>Toggle Music / SFX</dd>
-
-      <dt>F / K / E</dt>
-      <dd>Cycle Floor / Palette / Toggle Conformal</dd>
-
-      <dt>B / T / G</dt>
-      <dd>Toggle Bloom / Trail / Shadows</dd>
-
-      <dt>P / .</dt>
-      <dd>Pause / Step +1 frame</dd>
-
-      <dt>1 2 3 / 0</dt>
-      <dd>Drop ball on L1–L3 / Plunger (when Options open)</dd>
-
-      <dt>Mouse drag</dt>
-      <dd>Orbit the camera</dd>
-
-      <dt>Double-click</dt>
-      <dd>Reset the camera</dd>
-
-      <dt>Mouse scroll</dt>
-      <dd>Zoom</dd>
-
-      <dt>H, Esc</dt>
-      <dd>Close this window</dd>
-    </dl>
-
-    <dl class="touch">
-      <dt>Left half</dt>
-      <dd>Left flipper</dd>
-
-      <dt>Right half</dt>
-      <dd>Right flipper</dd>
-
-      <dt>LAUNCH</dt>
-      <dd>Hold to charge, release to launch</dd>
-
-      <dt>TILT stick</dt>
-      <dd>Drag to tilt the table while playing</dd>
-    </dl>
-
-    <form method="dialog">
-      <button>Resume</button>
+    <form method="dialog" class="help-footer">
+      <button class="help-resume">Resume Game</button>
     </form>
 
   </dialog>

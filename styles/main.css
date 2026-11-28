@@ -348,55 +348,217 @@
 
     #help {
       box-sizing: border-box;
-      width: min(440px, calc(100vw - 32px));
+      width: min(680px, calc(100vw - 28px));
       max-height: calc(100dvh - 32px);
-      overflow: auto;
+      padding: 0;
+      overflow: hidden;
 
-      padding: 20px 26px;
-      border-radius: 14px;
+      border-radius: 16px;
       color: #dff6ff;
-      font: 15px system-ui, sans-serif;
+      font: 13.5px system-ui, sans-serif;
 
-      background: rgba(2, 8, 22, 0.94);
-      border: 1px solid rgba(80, 200, 255, 0.6);
+      background: rgba(3, 12, 30, 0.95);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(80, 200, 255, 0.52);
 
       box-shadow:
-        0 0 24px rgba(20, 120, 255, 0.45),
-        inset 0 0 12px rgba(20, 120, 255, 0.12);
+        0 18px 44px rgba(0, 4, 16, 0.78),
+        0 0 26px rgba(20, 120, 255, 0.32),
+        inset 0 0 14px rgba(20, 120, 255, 0.12);
+    }
+
+    #help[open] {
+      display: flex;
+      flex-direction: column;
     }
 
     #help::backdrop {
-      background: rgba(0, 4, 12, 0.6);
+      background: rgba(0, 4, 14, 0.7);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    .help-header {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px 12px;
+      border-bottom: 1px solid rgba(80, 200, 255, 0.22);
+      background: rgba(5, 16, 38, 0.9);
     }
 
     #help h2 {
-      margin: 0 0 14px;
-      font: 600 18px monospace;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      text-shadow: 0 0 6px #39c6ff;
-    }
-
-    #help dl {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: 8px 20px;
-      margin: 0 0 18px;
-    }
-
-    #help dt {
-      font: 600 15px monospace;
-      color: #9fe6ff;
-      white-space: nowrap;
-    }
-
-    #help dd {
       margin: 0;
-      color: #a9d6f0;
+      font: 700 16px/1.1 monospace;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #d6f4ff;
+      text-shadow: 0 0 10px rgba(57, 198, 255, 0.6);
     }
 
-    #help form {
-      text-align: right;
+    .help-subtitle {
+      margin: 5px 0 0;
+      font: 500 12px/1.3 system-ui, sans-serif;
+      color: #88bedc;
+    }
+
+    #help .help-close {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 8px;
+      font: 700 13px/1 system-ui, sans-serif;
+      color: #93cde8;
+      text-shadow: none;
+      background: rgba(12, 30, 62, 0.75);
+      border: 1px solid rgba(80, 200, 255, 0.34);
+      box-shadow: none;
+    }
+
+    #help .help-close:hover {
+      background: rgba(57, 198, 255, 0.22);
+      color: #ffffff;
+      border-color: rgba(120, 220, 255, 0.72);
+    }
+
+    .help-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 14px 18px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(80, 200, 255, 0.45) transparent;
+    }
+
+    .help-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 620px) {
+      .help-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .help-card {
+      padding: 12px 13px;
+      border-radius: 11px;
+      background: rgba(8, 22, 48, 0.62);
+      border: 1px solid rgba(80, 200, 255, 0.2);
+    }
+
+    .help-card h3 {
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font: 700 10.5px/1 monospace;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #63d2ff;
+    }
+
+    .help-card h3::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #39c6ff;
+      box-shadow: 0 0 6px #39c6ff;
+    }
+
+    .help-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .help-list li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid rgba(80, 200, 255, 0.1);
+      color: #d6effc;
+      font-size: 13px;
+      line-height: 1.3;
+    }
+
+    .help-list li:last-child {
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+
+    .help-list small {
+      display: block;
+      font-size: 11px;
+      color: #7eb6d6;
+    }
+
+    .key-group {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    #help kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      padding: 3px 7px;
+      border-radius: 6px;
+      font: 700 11.5px/1.1 monospace;
+      color: #e6f9ff;
+      white-space: nowrap;
+      background: linear-gradient(180deg, rgba(22, 54, 102, 0.95), rgba(10, 28, 60, 0.95));
+      border: 1px solid rgba(90, 205, 255, 0.5);
+      box-shadow: 0 2px 0 rgba(4, 14, 34, 0.95), inset 0 1px 0 rgba(160, 230, 255, 0.2);
+    }
+
+    #help kbd.mouse {
+      font-family: system-ui, sans-serif;
+      font-weight: 600;
+      font-size: 11px;
+      background: rgba(57, 198, 255, 0.14);
+      border-color: rgba(80, 200, 255, 0.42);
+      box-shadow: none;
+    }
+
+    .help-footer {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: flex-end;
+      padding: 11px 18px 14px;
+      border-top: 1px solid rgba(80, 200, 255, 0.2);
+      background: rgba(5, 16, 38, 0.85);
+    }
+
+    #help .help-resume {
+      padding: 8px 22px;
+      font: 700 13px system-ui, sans-serif;
+      color: #02060f;
+      text-shadow: none;
+      background: #39c6ff;
+      border-color: #39c6ff;
+      box-shadow: 0 0 14px rgba(57, 198, 255, 0.45);
+    }
+
+    #help .help-resume:hover {
+      background: #67d7ff;
+      border-color: #67d7ff;
     }
 
     body.touch #help .keys,
