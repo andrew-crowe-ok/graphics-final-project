@@ -21,6 +21,7 @@ export function createSoundPlayer() {
   let musicVolume = DEFAULT_MUSIC_VOLUME;
   let musicStartPending = false;
   let musicStartAttempt = 0;
+  let userActivated = false;
   let isHelpOpen = () => false;
 
   for (const [name, path] of Object.entries(SOUNDS)) {
@@ -38,7 +39,7 @@ export function createSoundPlayer() {
     console.error(`Failed to load music ${MUSIC_PATH}:`, musicElement.error));
 
   function startMusic() {
-    if (!musicEnabled || musicElement.error || !musicElement.paused || musicStartPending) return;
+    if (!musicEnabled || !userActivated || musicElement.error || !musicElement.paused || musicStartPending) return;
     const attempt = ++musicStartAttempt;
     musicStartPending = true;
     musicElement.play()
@@ -48,13 +49,14 @@ export function createSoundPlayer() {
       .catch(error => {
         if (attempt !== musicStartAttempt) return;
         musicStartPending = false;
-        if (musicEnabled && !isHelpOpen() && error?.name !== "AbortError")
+        if (musicEnabled && !isHelpOpen() && error?.name !== "AbortError" && error?.name !== "NotAllowedError")
           console.error("Could not start music:", error);
       });
   }
 
   function resume(event) {
     if (event?.target instanceof Element && event.target.closest("#musicToggle")) return;
+    userActivated = true;
     if (!isHelpOpen()) {
       startMusic();
       audio.resume().then(startMusic).catch(error => console.error("Could not resume audio:", error));
@@ -63,7 +65,6 @@ export function createSoundPlayer() {
 
   window.addEventListener("keydown", resume, true);
   window.addEventListener("pointerdown", resume, true);
-  audio.resume().then(startMusic).catch(error => console.error("Could not resume audio:", error));
 
   function setMusicEnabled(enabled) {
     musicEnabled = Boolean(enabled);
@@ -76,12 +77,12 @@ export function createSoundPlayer() {
   }
 
   function toggleMusic() {
-    if (musicEnabled && (!musicElement.paused || musicStartPending)) {
+    userActivated = true;
+    if (musicEnabled) {
       setMusicEnabled(false);
     } else {
       setMusicEnabled(true);
       audio.resume().then(startMusic).catch(error => console.error("Could not resume audio:", error));
-      startMusic();
     }
     return musicEnabled;
   }
@@ -102,6 +103,7 @@ export function createSoundPlayer() {
       musicElement.volume = musicVolume;
     },
     suspend() {
+      musicStartAttempt++;
       musicStartPending = false;
       musicElement.pause();
       audio.suspend().catch(error => console.error("Could not suspend audio:", error));

@@ -51,6 +51,16 @@ export function resetBall() {
   game.state = "ready";
 }
 
+export function teleportBall(position, field = fieldIndexForY(position[1])) {
+  game.ball = createBall([...position]);
+  game.activeBalls = [game.ball];
+  game.multiballCandidate = null;
+  game.charging = false;
+  game.charge = 0;
+  game.field = field;
+  game.state = "play";
+}
+
 export function newGame() {
   game.score = 0;
   game.balls = 3;
@@ -196,26 +206,65 @@ function collideBalls(balls) {
   }
 }
 
+const MULTIBALL_FALLBACKS = [[9.2, 29], [9.2, 57], [9.2, 72]];
+
+function segmentsIntersect(a, b, c, d) {
+  const cross = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const d1 = cross(a, b, c), d2 = cross(a, b, d);
+  const d3 = cross(c, d, a), d4 = cross(c, d, b);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0))
+    && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+
+function isValidSpawn(p, sourcePos, field, checkCrossing = true) {
+  const margin = BALL_RADIUS + 0.05;
+  if (p[0] < field.x0 + margin || p[0] > field.x1 - margin
+      || p[1] < field.y0 + margin || p[1] > field.y1 - margin) return false;
+  if (game.activeBalls.some(ball => Math.hypot(p[0] - ball.p[0], p[1] - ball.p[1]) < BALL_RADIUS * 2.1))
+    return false;
+  if (table.bumpers.some(bp => Math.hypot(p[0] - bp.c[0], p[1] - bp.c[1]) < BALL_RADIUS + bp.r + 0.05))
+    return false;
+  if (table.walls.some(w => {
+    const q = closestOnSegment(p, w.a, w.b);
+    return Math.hypot(p[0] - q[0], p[1] - q[1]) < margin
+      || (checkCrossing && segmentsIntersect(sourcePos, p, w.a, w.b));
+  })) return false;
+  if (table.flippers.some(f => {
+    const q = closestOnSegment(p, f.pivot, flipperTip(f));
+    return Math.hypot(p[0] - q[0], p[1] - q[1]) < BALL_RADIUS + f.radius + 0.05;
+  })) return false;
+  return true;
+}
+
 function addMultiball() {
   const source = game.activeBalls.includes(game.multiballCandidate)
     ? game.multiballCandidate
     : game.activeBalls[0];
   if (!source) return;
 
+  const fieldIndex = fieldIndexForY(source.p[1]);
+  const field = FIELDS[fieldIndex];
   const speed = Math.hypot(source.v[0], source.v[1]);
   const perpendicular = speed > 1e-8
     ? [-source.v[1] / speed, source.v[0] / speed]
     : [1, 0];
   const offset = BALL_RADIUS * 2.4;
+  const diag = offset * Math.SQRT1_2;
   const candidates = [
     [source.p[0] + perpendicular[0] * offset, source.p[1] + perpendicular[1] * offset],
     [source.p[0] - perpendicular[0] * offset, source.p[1] - perpendicular[1] * offset],
     [source.p[0] + offset, source.p[1]],
     [source.p[0] - offset, source.p[1]],
+    [source.p[0], source.p[1] - offset],
+    [source.p[0], source.p[1] + offset],
+    [source.p[0] + diag, source.p[1] - diag],
+    [source.p[0] - diag, source.p[1] - diag],
+    [source.p[0] + diag, source.p[1] + diag],
+    [source.p[0] - diag, source.p[1] + diag],
   ];
-  const position = candidates.find(([x, y]) =>
-    game.activeBalls.every(ball => Math.hypot(x - ball.p[0], y - ball.p[1]) >= BALL_RADIUS * 2.1))
-    ?? candidates[0];
+  const fallback = MULTIBALL_FALLBACKS[fieldIndex] ?? MULTIBALL_FALLBACKS[0];
+  const position = candidates.find(p => isValidSpawn(p, source.p, field, true))
+    ?? (isValidSpawn(fallback, source.p, field, false) ? [...fallback] : [...MULTIBALL_FALLBACKS[0]]);
   const direction = source.v[0] < 0 ? -1 : 1;
   const angle = direction * 0.35;
   const cos = Math.cos(angle), sin = Math.sin(angle);
@@ -333,6 +382,6 @@ export function stepPhysics(dt) {
   }
   if (game.state === "play" && game.activeBalls.length
       && game.activeBalls.every(ball => ballOnPlunger(ball) && ball.v[1] <= 0)) game.state = "ready";
-  if (!game.multiballSpawned && game.score >= MULTIBALL_SCORE && game.activeBalls.length)
+  if (game.state === "play" && !game.multiballSpawned && game.score >= MULTIBALL_SCORE && game.activeBalls.length)
     addMultiball();
 }

@@ -469,6 +469,7 @@ function secondaryFieldIndex() {
 
 function canvasViewport(bounds) {
   const canvasBounds = canvas.getBoundingClientRect();
+  if (!(canvasBounds.width > 0 && canvasBounds.height > 0 && bounds.width > 0 && bounds.height > 0)) return null;
   const scaleX = canvas.width / canvasBounds.width;
   const scaleY = canvas.height / canvasBounds.height;
   const x0 = clamp(Math.floor((bounds.left - canvasBounds.left) * scaleX), 0, canvas.width);
@@ -493,6 +494,10 @@ export function orbitCamera(dx, dy) {
 export function setOrbitCamera(yaw, pitch) {
   orbitYaw = yaw;
   orbitPitch = pitch;
+}
+
+export function getOrbitCamera() {
+  return { yaw: orbitYaw, pitch: orbitPitch };
 }
 
 function orbit(eye, target, pivot) {
@@ -693,7 +698,10 @@ function setView(matrix, clipPlane) {
 }
 
 function drawEnvironment() {
-  const eye = transformPoint(board, [TABLE_CENTER[0], TABLE_CENTER[1], BALL_RADIUS]);
+  const envPos = game.activeBalls.length === 1
+    ? game.activeBalls[0].p
+    : center(rect(table.fields[game.field]));
+  const eye = transformPoint(board, [envPos[0], envPos[1], BALL_RADIUS]);
   const projection = perspective(Math.PI / 2, 1, 0.1, 200);
   gl.bindFramebuffer(gl.FRAMEBUFFER, environmentFramebuffer);
   gl.viewport(0, 0, ENVIRONMENT_SIZE, ENVIRONMENT_SIZE);

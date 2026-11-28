@@ -1,6 +1,5 @@
-import { identity } from "../math/mat4.js";
-import { game, resetBall } from "../game/physics.js";
-import { PLAIN_FLOOR, resetRenderTracking } from "../render/renderer.js";
+import { game, resetBall, teleportBall } from "../game/physics.js";
+import { PLAIN_FLOOR, getOrbitCamera, resetRenderTracking } from "../render/renderer.js";
 
 const devTools = (() => {
   const DROP_POINTS = [[9.2, 29], [9.2, 60.8], [9.2, 72]];
@@ -114,13 +113,7 @@ const devTools = (() => {
       resetBall();
     } else {
       const i = Number(target);
-      game.ball.p = [...DROP_POINTS[i]];
-      game.ball.v = [0, 0];
-      game.ball.rotation = identity();
-      game.charging = false;
-      game.charge = 0;
-      game.field = i;
-      game.state = "play";
+      teleportBall(DROP_POINTS[i], i);
     }
     resetRenderTracking();
   }
@@ -205,10 +198,11 @@ const devTools = (() => {
       if (!state.open) return;
       if (dt > 0) fps = fps * 0.9 + (1 / dt) * 0.1;
       const [x, y] = game.ball.p, [vx, vy] = game.ball.v;
+      const { yaw, pitch } = getOrbitCamera();
       statsEl.textContent =
         `FPS ${fps.toFixed(0).padStart(3)}   Field ${game.field + 1}   ${state.paused ? "PAUSED" : `${state.speed.toFixed(2)}x`}\n` +
         `Ball (${x.toFixed(2)}, ${y.toFixed(2)})  |v| ${Math.hypot(vx, vy).toFixed(1)}\n` +
-        `Cam  y:${orbitYaw.toFixed(2)} p:${orbitPitch.toFixed(2)} z:${zoom.toFixed(2)}`;
+        `Cam  y:${yaw.toFixed(2)} p:${pitch.toFixed(2)} z:${zoom.toFixed(2)}`;
     },
   };
 })();
