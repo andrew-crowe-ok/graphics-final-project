@@ -1,4 +1,4 @@
-import { game, resetBall, teleportBall } from "../game/physics.js";
+import { game, nextMultiballTarget, resetBall, teleportBall } from "../game/physics.js";
 import { CIRCUIT_FLOOR, getOrbitCamera, resetRenderTracking } from "../render/renderer.js";
 
 const devTools = (() => {
@@ -204,8 +204,10 @@ const devTools = (() => {
       if (dt > 0) fps = fps * 0.9 + (1 / dt) * 0.1;
       const [x, y] = game.ball.p, [vx, vy] = game.ball.v;
       const { yaw, pitch } = getOrbitCamera();
+      const mbTarget = nextMultiballTarget();
+      const mbInfo = mbTarget === null ? "MB MAX" : `MB @${mbTarget}`;
       statsEl.textContent =
-        `FPS ${fps.toFixed(0).padStart(3)}   Field ${game.field + 1}   ${state.paused ? "PAUSED" : `${state.speed.toFixed(2)}x`}\n` +
+        `FPS ${fps.toFixed(0).padStart(3)}   Field ${game.field + 1}   ${state.paused ? "PAUSED" : `${state.speed.toFixed(2)}x`}   ${mbInfo}\n` +
         `Ball (${x.toFixed(2)}, ${y.toFixed(2)})  |v| ${Math.hypot(vx, vy).toFixed(1)}\n` +
         `Cam  y:${yaw.toFixed(2)} p:${pitch.toFixed(2)} z:${zoom.toFixed(2)}`;
     },

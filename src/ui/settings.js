@@ -1,6 +1,7 @@
 const CAMERAS = [
-  { name: "Table Cam", yaw: 0, pitch: 0, zoom: 1 },
-  { name: "Corner Cam", yaw: -5.42, pitch: -0.328, zoom: 1.98 },
+  { name: "Table Cam", ballCam: false, yaw: 0, pitch: 0, zoom: 1 },
+  { name: "Corner Cam", ballCam: false, yaw: -5.42, pitch: -0.328, zoom: 1.98 },
+  { name: "Ball Cam", ballCam: true, yaw: 0, pitch: 0, zoom: 1 },
 ];
 
 export function createSettings({ game, help, devTools, audio, orbitCamera, setOrbitCamera, resetTilt }) {
@@ -45,7 +46,10 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
     setCamera((cameraIndex + 1) % CAMERAS.length);
   }
 
-  cameraBtn.addEventListener("click", toggleCamera);
+  cameraBtn.addEventListener("click", () => {
+    toggleCamera();
+    cameraBtn.blur();
+  });
   difficultySlider.addEventListener("input", () => {
     game.difficulty = difficultySlider.value / 10;
     difficultyValue.textContent = difficultySlider.value;
@@ -94,10 +98,28 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
     event.preventDefault();
     zoom = Math.min(4, Math.max(0.5, zoom * Math.exp(-event.deltaY * 0.002)));
   }, { passive: false });
-  canvas.addEventListener("pointerdown", event => canvas.setPointerCapture(event.pointerId));
-  canvas.addEventListener("pointermove", event => {
-    if (canvas.hasPointerCapture(event.pointerId)) orbitCamera(event.movementX, event.movementY);
+  let dragId = null, lastX = 0, lastY = 0;
+  canvas.addEventListener("pointerdown", event => {
+    if (event.pointerType === "touch" || event.button !== 0 || dragId !== null) return;
+    dragId = event.pointerId;
+    lastX = event.clientX;
+    lastY = event.clientY;
+    canvas.setPointerCapture(event.pointerId);
   });
+  canvas.addEventListener("pointermove", event => {
+    if (event.pointerId !== dragId) return;
+    orbitCamera(event.clientX - lastX, event.clientY - lastY);
+    lastX = event.clientX;
+    lastY = event.clientY;
+  });
+  const endDrag = event => {
+    if (event.pointerId !== dragId) return;
+    if (canvas.hasPointerCapture(dragId)) canvas.releasePointerCapture(dragId);
+    dragId = null;
+  };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("lostpointercapture", endDrag);
   canvas.addEventListener("dblclick", () => setCamera(cameraIndex));
 
   function measureInsets() {

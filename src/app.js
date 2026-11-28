@@ -68,7 +68,7 @@ export function startApp() {
     if (!help.dialog.open) stepPhysics(simDt);
     for (const name of game.sounds) audio.play(name);
     game.sounds.clear();
-    render(dt, settings.insets, settings.zoom, {
+    render(dt, settings.insets, settings.camera.ballCam, settings.zoom, {
       ...devTools.renderOptions(simDt),
       escherParams,
       secondaryView,

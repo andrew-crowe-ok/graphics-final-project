@@ -1,6 +1,7 @@
 function holdControl(element, onChange) {
   const fingers = new Set();
   element.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "touch") return;
     event.preventDefault();
     element.setPointerCapture(event.pointerId);
     if (fingers.size === 0) {
@@ -59,6 +60,7 @@ function tiltStickControl(element, knob, onChange) {
   }
 
   element.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "touch") return;
     event.preventDefault();
     if (activeId !== null) return;
     activeId = event.pointerId;
@@ -115,6 +117,7 @@ export function installTouchControls({ game, setFlipper, setPlunger, setTiltStic
 
   window.addEventListener("pointerdown", event => {
     if (event.pointerType === "touch") setTouchMode(true);
+    else if (event.pointerType === "mouse") setTouchMode(false);
   }, true);
   window.addEventListener("contextmenu", event => event.preventDefault());
   return { reset, sync, resetTilt };

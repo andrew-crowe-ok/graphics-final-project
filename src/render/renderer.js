@@ -445,20 +445,36 @@ function fitCorners([x0, y0, x1, y1]) {
   return corners;
 }
 
-function fitProjection(view, W, H, insets, corners, zoom, aspectRatio) {
+function focusBall() {
+  const onField = game.activeBalls.filter(ball => fieldIndexForY(ball.p[1]) === game.field);
+  const pool = onField.length ? onField : game.activeBalls;
+  if (!pool.length) return game.ball;
+  return pool.reduce((lowest, ball) => (ball.p[1] < lowest.p[1] ? ball : lowest), pool[0]);
+}
+
+function fitProjection(view, W, H, insets, corners, zoom, aspectRatio, focusPoint = null) {
   let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
   for (const c of corners) {
     const [x, y, z] = transformPoint(view, c);
-    xmin = Math.min(xmin, x / -z); xmax = Math.max(xmax, x / -z);
-    ymin = Math.min(ymin, y / -z); ymax = Math.max(ymax, y / -z);
+    const depth = Math.max(0.1, -z);
+    xmin = Math.min(xmin, x / depth); xmax = Math.max(xmax, x / depth);
+    ymin = Math.min(ymin, y / depth); ymax = Math.max(ymax, y / depth);
   }
   const projectionWidth = aspectRatio === undefined ? W : H * aspectRatio;
-  const margin = 1.04, usable = H - insets.top - insets.bottom;
+  const margin = 1.04, usable = Math.max(H * 0.25, H - insets.top - insets.bottom);
   const fit = Math.max((xmax - xmin) * margin / projectionWidth, (ymax - ymin) * margin / usable);
-  const s = fit / zoom;
+  const s = fit / zoom, slack = Math.max(0, fit - s);
   const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;
-  const bottom = cy - s * (insets.bottom + usable / 2);
-  return frustum(cx - s * projectionWidth / 2, cx + s * projectionWidth / 2, bottom, bottom + s * H, 1, 200);
+  let fx = cx, fy = cy;
+  if (focusPoint && slack > 0) {
+    const [bx, by, bz] = transformPoint(multiply(view, board), [focusPoint[0], focusPoint[1], BALL_RADIUS]);
+    if (bz < -0.1) {
+      fx = clamp(bx / -bz, cx - slack * projectionWidth / 2, cx + slack * projectionWidth / 2);
+      fy = clamp(by / -bz, cy - slack * usable / 2, cy + slack * usable / 2);
+    }
+  }
+  const bottom = fy - s * (insets.bottom + usable / 2);
+  return frustum(fx - s * projectionWidth / 2, fx + s * projectionWidth / 2, bottom, bottom + s * H, 1, 200);
 }
 
 function secondaryFieldIndex() {
@@ -484,6 +500,8 @@ function canvasViewport(bounds) {
 
 let cameraRect = null;
 let secondaryCameraRect = null;
+let cameraFocus = null;
+let chaseEye = null, chaseTarget = null;
 let orbitYaw = 0, orbitPitch = 0, orbitElevation = 0;
 
 export function orbitCamera(dx, dy) {
@@ -494,6 +512,7 @@ export function orbitCamera(dx, dy) {
 export function setOrbitCamera(yaw, pitch) {
   orbitYaw = yaw;
   orbitPitch = pitch;
+  orbitElevation = 0;
 }
 
 export function getOrbitCamera() {
@@ -503,10 +522,19 @@ export function getOrbitCamera() {
 function orbit(eye, target, pivot) {
   const [x, y, z] = eye.map((v, i) => v - pivot[i]);
   const base = Math.atan2(z, Math.hypot(x, y));
-  orbitElevation = clamp(base + orbitPitch, 0, Math.PI);
+  orbitElevation = clamp(base + orbitPitch, 0.06, Math.PI - 0.06);
   orbitPitch = orbitElevation - base;
   const m = multiply(translate(...pivot), rotateZ(orbitYaw), rotateX(-orbitPitch), translate(-pivot[0], -pivot[1], -pivot[2]));
   return lookAt(transformPoint(m, eye), transformPoint(m, target), transformDirection(m, [0, 0, 1]));
+}
+
+function chaseView(dt, ball) {
+  const [x, y] = ball.p, vx = ball.v[0];
+  const eye = [x + vx * 0.02, y - 3.2, 1.85], target = [x + vx * 0.08, y + 5, 0.4];
+  const t = smoothFactor(0.22, dt);
+  chaseEye = chaseEye ? lerp(chaseEye, eye, t) : eye;
+  chaseTarget = chaseTarget ? lerp(chaseTarget, target, t) : target;
+  return orbit(transformPoint(board, chaseEye), transformPoint(board, chaseTarget), transformPoint(board, [x, y, BALL_RADIUS]));
 }
 
 const TABLE_CENTER = center(rect(table.fields[0]));
@@ -744,6 +772,8 @@ const trails = new Map();
 
 export function resetRenderTracking() {
   trails.clear();
+  cameraFocus = null;
+  chaseEye = chaseTarget = null;
 }
 
 function updateTrail(dt) {
@@ -922,7 +952,7 @@ function drawSky(texture) {
 
 let conformalSky = null;
 
-export function render(dt, insets, zoom, dev = {}) {
+export function render(dt, insets, ballCam, zoom, dev = {}) {
   const bloomOn = dev.bloom ?? true;
   const trailOn = dev.trail ?? true;
   const shadowsOn = dev.shadows ?? true;
@@ -961,10 +991,25 @@ export function render(dt, insets, zoom, dev = {}) {
     gl.disable(gl.POLYGON_OFFSET_FILL);
   }
 
-  const tall = Math.min(1, Math.max(0, (1.1 - canvas.width / canvas.height) / 0.6));
-  const target = add(c, lerp(CAMERA.wide.target, CAMERA.tall.target, tall));
-  const camera = orbit(add(c, lerp(CAMERA.wide.eye, CAMERA.tall.eye, tall)), target, target);
-  const projection = fitProjection(camera, canvas.clientWidth, canvas.clientHeight, insets, fitCorners(cameraRect), zoom);
+  const trackedBall = focusBall();
+  cameraFocus = cameraFocus
+    ? lerp(cameraFocus, trackedBall.p, smoothFactor(0.18, dt))
+    : [...trackedBall.p];
+
+  let camera, projection;
+  if (ballCam) {
+    camera = chaseView(dt, trackedBall);
+    projection = perspective(2 * Math.atan(Math.tan(65 * Math.PI / 360) / zoom), canvas.width / canvas.height, 0.2, 120);
+  } else {
+    chaseEye = chaseTarget = null;
+    const tall = Math.min(1, Math.max(0, (1.1 - canvas.width / canvas.height) / 0.6));
+    const target = add(c, lerp(CAMERA.wide.target, CAMERA.tall.target, tall));
+    camera = orbit(add(c, lerp(CAMERA.wide.eye, CAMERA.tall.eye, tall)), target, target);
+    projection = fitProjection(
+      camera, canvas.clientWidth, canvas.clientHeight, insets,
+      fitCorners(cameraRect), zoom, undefined, cameraFocus,
+    );
+  }
 
   gl.useProgram(program);
   gl.uniformMatrix4fv(uniforms.uProjection, false, projection);

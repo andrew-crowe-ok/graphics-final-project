@@ -3,8 +3,9 @@ import {
   ARROW_LIT, ARROW_REACH, AIM_MARGIN, AIM_SPACING, AIM_SPEED_STEP,
   AIM_TARGET_SPREAD, AIM_TARGET_STEP, BALL_RADIUS, FIELDS, FLIPPER_Y, GATE_HALF,
   GRAVITY, LAUNCH_CHARGE_SPEED, LAUNCH_FLASH, LAUNCH_SPEED, LANE_X, MAX_ACTIVE_BALLS,
-  MAX_SPEED, MULTIBALL_SCORE, MULTIBALL_STEP, SUBSTEPS, TILT_GRAVITY, TILT_MAX,
-  TILT_SPEED, WALL_SOUND_DV, fieldIndexForY, flipperTip, table,
+  MAX_SPEED, MULTIBALL_RESPAWN_BASE, MULTIBALL_RESPAWN_ESCALATION, MULTIBALL_SCORE,
+  MULTIBALL_THIRD_BALL_BONUS, SUBSTEPS, TILT_GRAVITY, TILT_MAX, TILT_SPEED,
+  WALL_SOUND_DV, fieldIndexForY, flipperTip, table,
 } from "./table.js";
 
 function createBall(p = [0, 0], v = [0, 0], tint = null) {
@@ -34,12 +35,23 @@ export const game = {
   charging: false,
   launch: 0,
   nextMultiballScore: MULTIBALL_SCORE,
+  multiballsEarned: 0,
   multiballNotice: 0,
   multiballCandidate: null,
   sounds: new Set(),
 };
 
 const ballOnPlunger = ball => ball.p[0] > LANE_X && ball.p[1] < 2;
+
+function nextRespawnGap() {
+  return MULTIBALL_RESPAWN_BASE + Math.max(0, game.multiballsEarned - 1) * MULTIBALL_RESPAWN_ESCALATION;
+}
+
+export function nextMultiballTarget() {
+  if (game.activeBalls.length >= MAX_ACTIVE_BALLS) return null;
+  const thirdBallExtra = game.activeBalls.length >= 2 ? MULTIBALL_THIRD_BALL_BONUS : 0;
+  return game.nextMultiballScore + thirdBallExtra;
+}
 
 export function resetBall() {
   game.ball = createBall([(LANE_X + FIELDS[0].x1) / 2, 0.5 + BALL_RADIUS]);
@@ -48,6 +60,7 @@ export function resetBall() {
   game.charging = false;
   game.charge = 0;
   game.launch = 0;
+  game.field = 0;
   game.state = "ready";
 }
 
@@ -65,6 +78,7 @@ export function newGame() {
   game.score = 0;
   game.balls = 3;
   game.nextMultiballScore = MULTIBALL_SCORE;
+  game.multiballsEarned = 0;
   game.multiballNotice = 0;
   resetBall();
 }
@@ -142,7 +156,8 @@ function collideBumpers(ball) {
       bp.lit = 0.15;
       ball.bumperContacts.add(bp);
       game.sounds.add("bumper");
-      if (game.score >= game.nextMultiballScore && game.activeBalls.length < MAX_ACTIVE_BALLS)
+      const target = nextMultiballTarget();
+      if (target !== null && game.score >= target)
         game.multiballCandidate = ball;
     }
   }
@@ -281,7 +296,8 @@ function addMultiball() {
     : [12, 12], tint);
   game.activeBalls.push(ball);
   game.multiballCandidate = null;
-  while (game.nextMultiballScore <= game.score) game.nextMultiballScore += MULTIBALL_STEP;
+  game.multiballsEarned++;
+  game.nextMultiballScore = game.score + nextRespawnGap();
   game.multiballNotice = 3;
   game.sounds.add("bumper");
 }
@@ -377,7 +393,12 @@ export function stepPhysics(dt) {
   }
 
   if (game.state !== "over") {
+    const previousCount = game.activeBalls.length;
     game.activeBalls = game.activeBalls.filter(ball => ball.p[1] >= -BALL_RADIUS * 2);
+    if (previousCount > 1 && game.activeBalls.length === 1 && game.multiballsEarned > 0) {
+      game.nextMultiballScore = Math.max(game.nextMultiballScore, game.score + nextRespawnGap());
+      game.multiballCandidate = null;
+    }
   }
   if (game.state !== "over" && game.activeBalls.length === 0) {
     game.balls--;
@@ -391,9 +412,10 @@ export function stepPhysics(dt) {
   }
   if (game.state === "play" && game.activeBalls.length
       && game.activeBalls.every(ball => ballOnPlunger(ball) && ball.v[1] <= 0)) game.state = "ready";
+  const multiballTarget = nextMultiballTarget();
   if (game.state === "play" && game.multiballCandidate
-      && game.activeBalls.length > 0 && game.activeBalls.length < MAX_ACTIVE_BALLS
-      && game.score >= game.nextMultiballScore) {
+      && game.activeBalls.length > 0 && multiballTarget !== null
+      && game.score >= multiballTarget) {
     addMultiball();
   }
 }
