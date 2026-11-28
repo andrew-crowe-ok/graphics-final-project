@@ -74,7 +74,7 @@
        Shared button styling
        ----------------------------------------- */
 
-    #cameraBtn, #settingsBtn, #helpBtn, #musicToggle, #sfxToggle, #help button {
+    #cameraBtn, #helpBtn, #musicToggle, #sfxToggle, #help button {
       padding: 6px 11px;
       font: 600 12px system-ui, sans-serif;
       color: #9fe6ff;
@@ -93,18 +93,6 @@
       font-size: 13px;
     }
 
-    #settingsBtn {
-      display: none;
-    }
-
-    #settingsDrawer {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 8px;
-      width: 100%;
-    }
-
     /* -----------------------------------------
        Right-side vertical control dock
        ----------------------------------------- */
@@ -115,7 +103,7 @@
       top: max(12px, env(safe-area-inset-top));
       right: max(12px, env(safe-area-inset-right));
 
-      width: min(326px, calc(100vw - 24px));
+      width: min(334px, calc(100vw - 24px));
 
       max-height: calc(
         100dvh - 24px
@@ -147,17 +135,8 @@
       pointer-events: auto;
     }
 
-    #settingsDrawer {
-      pointer-events: none;
-    }
-
-    #settingsDrawer > * {
-      pointer-events: auto;
-      box-sizing: border-box;
-    }
-
     /* -----------------------------------------
-       Camera and Dev Tools button row
+       Top action button row (Cam, Controls, Options)
        ----------------------------------------- */
 
     #cameraRow {
@@ -166,7 +145,7 @@
       align-items: center;
       gap: 6px;
       width: 100%;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
     }
 
     #cameraRow > button {
@@ -176,60 +155,59 @@
     }
 
     /* -----------------------------------------
-       Audio and Difficulty sliders
+       Audio and Difficulty rows inside Options
        ----------------------------------------- */
 
-    .setting {
-      display: flex;
+    #optionsPanel .setting {
+      display: grid;
+      grid-template-columns: 108px minmax(0, 1fr) 3.1em;
       align-items: center;
       gap: 8px;
       width: 100%;
-      padding: 6px 12px;
-
+      padding: 0;
       font: 600 12px system-ui, sans-serif;
-      color: #9fe6ff;
-      text-shadow: 0 0 6px #39c6ff;
-
-      background: rgba(2, 10, 26, 0.88);
-      border: 1px solid rgba(80, 200, 255, 0.55);
-      border-radius: 14px;
-
-      box-shadow:
-        0 0 10px rgba(40, 160, 255, 0.35),
-        inset 0 0 8px rgba(40, 160, 255, 0.2);
+      color: #dff6ff;
+      text-shadow: none;
+      background: none;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
     }
 
     #musicToggle, #sfxToggle {
-      padding: 4px 10px;
-      min-width: 78px;
+      padding: 4px 8px;
+      width: 100%;
+      font-size: 11px;
+      border-radius: 8px;
       white-space: nowrap;
-      flex-shrink: 0;
+      text-align: center;
     }
 
-    .setting input {
-      flex: 1;
+    #optionsPanel .setting input {
+      width: 100%;
       min-width: 0;
       accent-color: #39c6ff;
       touch-action: auto;
     }
 
-    .setting output {
-      min-width: 2.6em;
+    #optionsPanel .setting output {
       text-align: right;
       font-family: monospace;
+      color: #9fe6ff;
     }
 
     /* -----------------------------------------
-       Conformal Mapping controls
+       Conformal Mapping controls (inside Options)
        ----------------------------------------- */
 
     #escherControls {
       width: 100%;
-      padding: 10px 12px;
-      border: 1px solid rgba(80, 200, 255, 0.55);
-      border-radius: 12px;
-      background: rgba(2, 10, 26, 0.92);
-      box-shadow: 0 0 14px rgba(40, 160, 255, 0.3);
+      padding: 8px 0 0;
+      border: 0;
+      border-top: 1px solid rgba(80, 200, 255, 0.22);
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
       font: 12px system-ui, sans-serif;
     }
 
@@ -515,18 +493,12 @@
     @media (max-width: 720px) {
       #hud {
         left: max(12px, env(safe-area-inset-left));
-        right: 244px;
-        font-size: clamp(12px, 3.1vw, 17px);
+        right: 260px;
+        font-size: clamp(12px, 3vw, 17px);
       }
 
       #uiDock {
-        width: min(296px, calc(100vw - 24px));
-      }
-
-      #settingsBtn {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
+        width: min(304px, calc(100vw - 24px));
       }
 
       #cameraRow {
@@ -537,76 +509,16 @@
         padding: 5px 9px;
         font-size: 11.5px;
       }
-
-      #settingsBtn.active {
-        background: #39c6ff;
-        color: #02060f;
-        text-shadow: none;
-        border-color: #39c6ff;
-      }
-
-      #settingsDrawer {
-        display: none;
-        flex-direction: column;
-        gap: 10px;
-        width: 100%;
-        padding: 12px;
-        box-sizing: border-box;
-        pointer-events: auto;
-        background: rgba(2, 10, 26, 0.94);
-        border: 1px solid rgba(80, 200, 255, 0.55);
-        border-radius: 14px;
-        box-shadow:
-          0 0 18px rgba(20, 120, 255, 0.35),
-          inset 0 0 10px rgba(40, 160, 255, 0.16);
-      }
-
-      #uiDock.settings-open #settingsDrawer {
-        display: flex;
-      }
-
-      #settingsDrawer .setting {
-        display: grid;
-        grid-template-columns: 72px minmax(0, 1fr) 38px;
-        align-items: center;
-        gap: 8px;
-        padding: 2px 0;
-        background: none;
-        border: 0;
-        border-radius: 0;
-        box-shadow: none;
-        font-size: 13px;
-      }
-
-      #settingsDrawer .setting input {
-        width: 100%;
-      }
-
-      #settingsDrawer #musicSetting,
-      #settingsDrawer #sfxSetting {
-        grid-template-columns: 90px minmax(0, 1fr) 3em;
-      }
-
-      #settingsDrawer #escherControls {
-        width: 100%;
-        max-width: 100%;
-        padding: 10px 0 0;
-        border: 0;
-        border-top: 1px solid rgba(80, 200, 255, 0.25);
-        border-radius: 0;
-        background: none;
-        box-shadow: none;
-      }
     }
 
     body.touch #hud {
       left: max(12px, env(safe-area-inset-left));
-      right: 244px;
+      right: 204px;
       font-size: clamp(13px, 3.2vw, 18px);
     }
 
     body.touch #uiDock {
-      width: min(296px, calc(100vw - 24px));
+      width: min(304px, calc(100vw - 24px));
       max-height: calc(
         100dvh - 144px
         - env(safe-area-inset-top)
@@ -631,12 +543,6 @@
       display: none;
     }
 
-    body.touch #settingsBtn {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
     body.touch #cameraRow {
       gap: 6px;
       flex-wrap: nowrap;
@@ -645,65 +551,4 @@
     body.touch #cameraRow > button {
       padding: 6px 10px;
       font-size: 12px;
-    }
-
-    body.touch #settingsBtn.active,
-    body.touch #devBtn.active {
-      background: #39c6ff;
-      color: #02060f;
-      text-shadow: none;
-      border-color: #39c6ff;
-    }
-
-    body.touch #settingsDrawer {
-      display: none;
-      flex-direction: column;
-      gap: 10px;
-      width: 100%;
-      padding: 12px;
-      box-sizing: border-box;
-      pointer-events: auto;
-      background: rgba(2, 10, 26, 0.94);
-      border: 1px solid rgba(80, 200, 255, 0.55);
-      border-radius: 14px;
-      box-shadow:
-        0 0 18px rgba(20, 120, 255, 0.35),
-        inset 0 0 10px rgba(40, 160, 255, 0.16);
-    }
-
-    body.touch #uiDock.settings-open #settingsDrawer {
-      display: flex;
-    }
-
-    body.touch #settingsDrawer .setting {
-      display: grid;
-      grid-template-columns: 72px minmax(0, 1fr) 38px;
-      align-items: center;
-      gap: 8px;
-      padding: 2px 0;
-      background: none;
-      border: 0;
-      border-radius: 0;
-      box-shadow: none;
-      font-size: 13px;
-    }
-
-    body.touch #settingsDrawer .setting input {
-      width: 100%;
-    }
-
-    body.touch #settingsDrawer #musicSetting,
-    body.touch #settingsDrawer #sfxSetting {
-      grid-template-columns: 90px minmax(0, 1fr) 3em;
-    }
-
-    body.touch #settingsDrawer #escherControls {
-      width: 100%;
-      max-width: 100%;
-      padding: 10px 0 0;
-      border: 0;
-      border-top: 1px solid rgba(80, 200, 255, 0.25);
-      border-radius: 0;
-      background: none;
-      box-shadow: none;
     }

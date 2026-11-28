@@ -18,8 +18,6 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
   const uiDock = document.getElementById("uiDock");
   const cameraRow = document.getElementById("cameraRow");
   const helpBtn = document.getElementById("helpBtn");
-  const settingsDrawer = document.getElementById("settingsDrawer");
-  const settingsBtn = document.getElementById("settingsBtn");
   const escherControls = document.getElementById("escherControls");
   let cameraIndex = 0;
   let zoom = 1;
@@ -59,36 +57,46 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
 
   let musicEnabled = true;
   function updateMusicToggle() {
-    musicToggle.textContent = musicEnabled ? "Music On" : "Music Off";
+    musicToggle.textContent = musicEnabled ? "Music On (M)" : "Music Off (M)";
     musicToggle.setAttribute("aria-pressed", String(musicEnabled));
   }
-  musicToggle.addEventListener("click", () => {
+  function toggleMusic() {
     musicEnabled = audio.toggleMusic();
     updateMusicToggle();
+  }
+  musicToggle.addEventListener("click", () => {
+    toggleMusic();
+    musicToggle.blur();
   });
   musicVolume.addEventListener("input", () => {
     const volume = Number(musicVolume.value);
     audio.setMusicVolume(volume);
     musicVolumeValue.textContent = `${Math.round(volume * 100)}%`;
   });
+  musicVolume.addEventListener("change", () => musicVolume.blur());
   audio.setMusicEnabled(musicEnabled);
   audio.setMusicVolume(Number(musicVolume.value));
   updateMusicToggle();
 
   let sfxEnabled = true;
   function updateSfxToggle() {
-    sfxToggle.textContent = sfxEnabled ? "SFX On" : "SFX Off";
+    sfxToggle.textContent = sfxEnabled ? "SFX On (X)" : "SFX Off (X)";
     sfxToggle.setAttribute("aria-pressed", String(sfxEnabled));
   }
-  sfxToggle.addEventListener("click", () => {
+  function toggleSfx() {
     sfxEnabled = audio.toggleSfx();
     updateSfxToggle();
+  }
+  sfxToggle.addEventListener("click", () => {
+    toggleSfx();
+    sfxToggle.blur();
   });
   sfxVolume.addEventListener("input", () => {
     const volume = Number(sfxVolume.value);
     audio.setSfxVolume(volume);
     sfxVolumeValue.textContent = `${Math.round(volume * 100)}%`;
   });
+  sfxVolume.addEventListener("change", () => sfxVolume.blur());
   audio.setSfxEnabled(sfxEnabled);
   audio.setSfxVolume(Number(sfxVolume.value));
   updateSfxToggle();
@@ -137,46 +145,26 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
     measureInsets();
   });
 
-  function updateDevLabel() {
-    const button = document.getElementById("devBtn");
-    button.textContent = isCompact() ? "🛠 Dev" : "🛠 Dev (`)";
+  function updateOptionsLabel() {
+    const button = document.getElementById("optionsBtn");
+    if (!button) return;
+    button.textContent = isCompact() ? "⚙ Options" : "⚙ Options (O)";
     button.classList.toggle("active", devTools.state.open);
   }
 
   function syncMobileControls() {
     const compact = isCompact();
-    if (compact) {
-      escherControls.open = false;
-      if (helpBtn.parentElement !== settingsDrawer) settingsDrawer.insertBefore(helpBtn, escherControls);
-    } else if (helpBtn.parentElement !== cameraRow) {
-      cameraRow.insertBefore(helpBtn, settingsBtn);
-    }
+    if (compact) escherControls.open = false;
+    helpBtn.textContent = compact ? "Controls" : "Controls (H)";
     updateCameraLabel();
-    updateDevLabel();
+    updateOptionsLabel();
   }
-
-  function setSettingsOpen(open) {
-    uiDock.classList.toggle("settings-open", open);
-    settingsBtn.classList.toggle("active", open);
-    settingsBtn.setAttribute("aria-expanded", String(open));
-    if (open && devTools.state.open) devTools.toggle(false);
-    updateDevLabel();
-  }
-
-  settingsBtn.addEventListener("click", () => {
-    setSettingsOpen(!uiDock.classList.contains("settings-open"));
-    settingsBtn.blur();
-  });
-  document.getElementById("devBtn").addEventListener("click", () => {
-    if (devTools.state.open) setSettingsOpen(false);
-    else updateDevLabel();
-  });
 
   function setTouchMode(on) {
     if (document.body.classList.contains("touch") === on) return;
     document.body.classList.toggle("touch", on);
     if (!on) resetTilt();
-    setSettingsOpen(false);
+    if (devTools.state.open) devTools.toggle(false);
     syncMobileControls();
     measureInsets();
   }
@@ -188,6 +176,8 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
   return {
     setTouchMode,
     toggleCamera,
+    toggleMusic,
+    toggleSfx,
     get camera() { return CAMERAS[cameraIndex]; },
     get zoom() { return zoom; },
     get insets() { return screenInsets; },

@@ -29,22 +29,21 @@
   <div id="uiDock">
 
     <div id="cameraRow">
-      <button id="cameraBtn" type="button">Table Cam (C)</button>
+      <button id="cameraBtn" type="button">Corner Cam (C)</button>
       <button id="helpBtn" type="button">Controls (H)</button>
-      <button id="settingsBtn" type="button" aria-expanded="false">⚙ Tune</button>
     </div>
 
-    <div id="settingsDrawer">
+    <div id="optionsExtras" hidden>
       <!-- Audio -->
       <div class="setting" id="musicSetting">
-        <button id="musicToggle" type="button" aria-pressed="true">Music On</button>
+        <button id="musicToggle" type="button" aria-pressed="true" title="Toggle music (M)">Music On (M)</button>
         <input id="musicVolume" type="range" min="0" max="1" step="0.01" value="0.25"
                aria-label="Music volume">
         <output id="musicVolumeValue" for="musicVolume">25%</output>
       </div>
 
       <div class="setting" id="sfxSetting">
-        <button id="sfxToggle" type="button" aria-pressed="true">SFX On</button>
+        <button id="sfxToggle" type="button" aria-pressed="true" title="Toggle SFX (X)">SFX On (X)</button>
         <input id="sfxVolume" type="range" min="0" max="1" step="0.01" value="0.8"
                aria-label="SFX volume">
         <output id="sfxVolumeValue" for="sfxVolume">80%</output>
@@ -52,7 +51,7 @@
 
       <!-- Difficulty -->
       <label class="setting" id="difficulty">
-        Difficulty
+        <span>Difficulty</span>
         <input
           id="difficultySlider"
           type="range"
@@ -70,9 +69,9 @@
 
         <summary>Conformal Mapping</summary>
 
-        <label style="display:block; margin-top:12px;">
+        <label style="display:block; margin-top:10px;">
           <input type="checkbox" id="escherEnabled" checked>
-          Enable mapping
+          Enable mapping (E)
         </label>
 
         <div class="escherRow">
@@ -192,8 +191,23 @@
       <dt>C</dt>
       <dd>Next camera</dd>
 
-      <dt>F</dt>
-      <dd>Next floor</dd>
+      <dt>O</dt>
+      <dd>Open / close Options</dd>
+
+      <dt>M / X</dt>
+      <dd>Toggle Music / SFX</dd>
+
+      <dt>F / K / E</dt>
+      <dd>Cycle Floor / Palette / Toggle Conformal</dd>
+
+      <dt>B / T / G</dt>
+      <dd>Toggle Bloom / Trail / Shadows</dd>
+
+      <dt>P / .</dt>
+      <dd>Pause / Step +1 frame</dd>
+
+      <dt>1 2 3 / 0</dt>
+      <dd>Drop ball on L1–L3 / Plunger (when Options open)</dd>
 
       <dt>Mouse drag</dt>
       <dd>Orbit the camera</dd>

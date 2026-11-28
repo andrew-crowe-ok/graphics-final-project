@@ -11,24 +11,35 @@ const DEFAULTS = {
 export function installEscherControls() {
   const params = { ...DEFAULTS, enabled: true };
   const panel = document.getElementById("escherControls");
+  const enabledInput = document.getElementById("escherEnabled");
   const inputs = panel.querySelectorAll('input[type="range"]');
 
-  panel.querySelectorAll('input[type="range"]').forEach(input => {
+  function setEnabled(enabled) {
+    params.enabled = Boolean(enabled);
+    enabledInput.checked = params.enabled;
+  }
+
+  inputs.forEach(input => {
     input.addEventListener("input", () => {
       params[input.id] = Number(input.value);
       input.nextElementSibling.textContent = Number(input.value).toFixed(2);
     });
   });
-  document.getElementById("escherEnabled").addEventListener("change", event => {
-    params.enabled = event.target.checked;
+  enabledInput.addEventListener("change", event => {
+    setEnabled(event.target.checked);
+    enabledInput.blur();
   });
-  document.getElementById("escherReset").addEventListener("click", () => {
+  document.getElementById("escherReset").addEventListener("click", event => {
     Object.assign(params, DEFAULTS, { enabled: true });
-    document.getElementById("escherEnabled").checked = true;
+    enabledInput.checked = true;
     inputs.forEach(input => {
       input.value = DEFAULTS[input.id];
       input.nextElementSibling.textContent = Number(input.value).toFixed(2);
     });
+    event.target.blur();
   });
-  return params;
+  return {
+    params,
+    toggle: () => setEnabled(!params.enabled),
+  };
 }

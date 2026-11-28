@@ -13,7 +13,7 @@ import { createSecondaryView } from "./ui/secondary-view.js";
 export function startApp() {
   const audio = createSoundPlayer();
   const help = createHelpDialog(audio);
-  const escherParams = installEscherControls();
+  const escher = installEscherControls();
   const secondaryView = createSecondaryView();
 
   let touchControls;
@@ -25,6 +25,11 @@ export function startApp() {
     orbitCamera,
     setOrbitCamera,
     resetTilt: () => touchControls?.resetTilt(),
+  });
+  devTools.bindActions({
+    toggleMusic: settings.toggleMusic,
+    toggleSfx: settings.toggleSfx,
+    toggleEscher: escher.toggle,
   });
   touchControls = installTouchControls({
     game,
@@ -70,7 +75,7 @@ export function startApp() {
     game.sounds.clear();
     render(dt, settings.insets, settings.camera.ballCam, settings.zoom, {
       ...devTools.renderOptions(simDt),
-      escherParams,
+      escherParams: escher.params,
       secondaryView,
     });
     updateHud();
