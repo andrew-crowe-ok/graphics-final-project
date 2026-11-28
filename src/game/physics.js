@@ -29,7 +29,7 @@ export const game = {
   tilt: [0, 0],
   tilting: [false, false, false, false],
   tiltStick: [0, 0],
-  difficulty: 0.3,
+  difficulty: 0.5,
   state: "ready",
   charge: 0,
   charging: false,

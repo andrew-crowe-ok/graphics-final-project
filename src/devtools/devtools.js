@@ -71,7 +71,7 @@ const devTools = (() => {
       <section class="opt-section" id="optGameplaySection" aria-label="Gameplay">
         <div class="opt-heading">Gameplay</div>
         <div id="difficultySlot"></div>
-        <div class="opt-hint" id="difficultyHint">Gate aim assist: 70%</div>
+        <div class="opt-hint" id="difficultyHint">Gate aim assist: 50%</div>
         <div class="dev-row speed-row">
           <span class="opt-label">Speed</span>
           <input id="devSpeed" type="range" min="0.05" max="2" step="0.05" value="1">
