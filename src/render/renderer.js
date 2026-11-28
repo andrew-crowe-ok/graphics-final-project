@@ -75,8 +75,8 @@ const BLUR_FRAGMENT_SHADER = shaderSources.BLUR_FRAGMENT_SHADER;
 const COMPOSITE_FRAGMENT_SHADER = shaderSources.COMPOSITE_FRAGMENT_SHADER;
 
 const NO_MAPPING = 0, EMISSION_MAPPING = 1, FLOOR_MAPPING = 2;
-const CIRCUIT_FLOOR = 0, CONFORMAL_FLOOR = 1;
-export const PLAIN_FLOOR = 2;
+export const CIRCUIT_FLOOR = 0;
+const CONFORMAL_FLOOR = 1;
 
 const LIGHTS = [
   { pos: [-22, 8, 22], color: [0.55, 0.65, 0.85] },
@@ -462,9 +462,9 @@ function fitProjection(view, W, H, insets, corners, zoom, aspectRatio) {
 }
 
 function secondaryFieldIndex() {
-  const occupied = new Set(game.activeBalls.map(ball => fieldIndexForY(ball.p[1])));
-  if (occupied.size < 2) return null;
-  return [...occupied].find(index => index !== game.field) ?? null;
+  const otherFields = [...new Set(game.activeBalls.map(ball => fieldIndexForY(ball.p[1])))]
+    .filter(index => index !== game.field);
+  return otherFields.length ? Math.max(...otherFields) : null;
 }
 
 function canvasViewport(bounds) {
@@ -927,8 +927,8 @@ export function render(dt, insets, zoom, dev = {}) {
   const trailOn = dev.trail ?? true;
   const shadowsOn = dev.shadows ?? true;
   const paletteOverride = dev.palette ?? -1;
-  const strength = dev.mirror ?? 0.3;
-  const floorStyle = dev.floor ?? PLAIN_FLOOR;
+  const strength = dev.mirror ?? 0.25;
+  const floorStyle = dev.floor ?? CIRCUIT_FLOOR;
   const simDt = dev.simDt ?? dt;
 
   resize();

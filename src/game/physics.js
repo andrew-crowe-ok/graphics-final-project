@@ -2,9 +2,9 @@ import { identity, multiply, orthonormalize, rotateAxis } from "../math/mat4.js"
 import {
   ARROW_LIT, ARROW_REACH, AIM_MARGIN, AIM_SPACING, AIM_SPEED_STEP,
   AIM_TARGET_SPREAD, AIM_TARGET_STEP, BALL_RADIUS, FIELDS, FLIPPER_Y, GATE_HALF,
-  GRAVITY, LAUNCH_CHARGE_SPEED, LAUNCH_FLASH, LAUNCH_SPEED, LANE_X, MAX_SPEED,
-  MULTIBALL_SCORE, SUBSTEPS, TILT_GRAVITY, TILT_MAX, TILT_SPEED, WALL_SOUND_DV,
-  fieldIndexForY, flipperTip, table,
+  GRAVITY, LAUNCH_CHARGE_SPEED, LAUNCH_FLASH, LAUNCH_SPEED, LANE_X, MAX_ACTIVE_BALLS,
+  MAX_SPEED, MULTIBALL_SCORE, MULTIBALL_STEP, SUBSTEPS, TILT_GRAVITY, TILT_MAX,
+  TILT_SPEED, WALL_SOUND_DV, fieldIndexForY, flipperTip, table,
 } from "./table.js";
 
 function createBall(p = [0, 0], v = [0, 0], tint = null) {
@@ -28,12 +28,12 @@ export const game = {
   tilt: [0, 0],
   tilting: [false, false, false, false],
   tiltStick: [0, 0],
-  difficulty: 0.5,
+  difficulty: 0.3,
   state: "ready",
   charge: 0,
   charging: false,
   launch: 0,
-  multiballSpawned: false,
+  nextMultiballScore: MULTIBALL_SCORE,
   multiballNotice: 0,
   multiballCandidate: null,
   sounds: new Set(),
@@ -64,7 +64,7 @@ export function teleportBall(position, field = fieldIndexForY(position[1])) {
 export function newGame() {
   game.score = 0;
   game.balls = 3;
-  game.multiballSpawned = false;
+  game.nextMultiballScore = MULTIBALL_SCORE;
   game.multiballNotice = 0;
   resetBall();
 }
@@ -72,8 +72,10 @@ export function newGame() {
 export function setPlunger(down) {
   if (game.state === "over") { if (down) newGame(); return; }
   if (down) { game.charging = true; return; }
-  if (game.charging && game.activeBalls.includes(game.ball) && ballOnPlunger(game.ball)) {
-    game.ball.v = [0, LAUNCH_SPEED + LAUNCH_CHARGE_SPEED * game.charge];
+  const plungerBalls = game.activeBalls.filter(ballOnPlunger);
+  if (game.charging && plungerBalls.length) {
+    const speed = LAUNCH_SPEED + LAUNCH_CHARGE_SPEED * game.charge;
+    for (const ball of plungerBalls) ball.v = [0, speed];
     game.state = "play";
     game.launch = LAUNCH_FLASH;
     game.sounds.add("launch");
@@ -140,7 +142,7 @@ function collideBumpers(ball) {
       bp.lit = 0.15;
       ball.bumperContacts.add(bp);
       game.sounds.add("bumper");
-      if (!game.multiballSpawned && game.score >= MULTIBALL_SCORE)
+      if (game.score >= game.nextMultiballScore && game.activeBalls.length < MAX_ACTIVE_BALLS)
         game.multiballCandidate = ball;
     }
   }
@@ -207,6 +209,10 @@ function collideBalls(balls) {
 }
 
 const MULTIBALL_FALLBACKS = [[9.2, 29], [9.2, 57], [9.2, 72]];
+const MULTIBALL_TINTS = [
+  [0.95, 0.36, 0.06],
+  [0.12, 0.92, 0.65],
+];
 
 function segmentsIntersect(a, b, c, d) {
   const cross = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
@@ -268,11 +274,14 @@ function addMultiball() {
   const direction = source.v[0] < 0 ? -1 : 1;
   const angle = direction * 0.35;
   const cos = Math.cos(angle), sin = Math.sin(angle);
+  const usedTints = new Set(game.activeBalls.map(b => b.tint).filter(Boolean));
+  const tint = MULTIBALL_TINTS.find(color => !usedTints.has(color)) ?? MULTIBALL_TINTS[0];
   const ball = createBall(position, speed > 1e-8
     ? [source.v[0] * cos - source.v[1] * sin, source.v[0] * sin + source.v[1] * cos]
-    : [20, 20], [0.95, 0.36, 0.06]);
+    : [12, 12], tint);
   game.activeBalls.push(ball);
-  game.multiballSpawned = true;
+  game.multiballCandidate = null;
+  while (game.nextMultiballScore <= game.score) game.nextMultiballScore += MULTIBALL_STEP;
   game.multiballNotice = 3;
   game.sounds.add("bumper");
 }
@@ -378,10 +387,13 @@ export function stepPhysics(dt) {
 
   if (game.activeBalls.length) {
     if (!game.activeBalls.includes(game.ball)) game.ball = game.activeBalls[0];
-    game.field = Math.max(...game.activeBalls.map(ball => fieldIndexForY(ball.p[1])));
+    game.field = Math.min(...game.activeBalls.map(ball => fieldIndexForY(ball.p[1])));
   }
   if (game.state === "play" && game.activeBalls.length
       && game.activeBalls.every(ball => ballOnPlunger(ball) && ball.v[1] <= 0)) game.state = "ready";
-  if (game.state === "play" && !game.multiballSpawned && game.score >= MULTIBALL_SCORE && game.activeBalls.length)
+  if (game.state === "play" && game.multiballCandidate
+      && game.activeBalls.length > 0 && game.activeBalls.length < MAX_ACTIVE_BALLS
+      && game.score >= game.nextMultiballScore) {
     addMultiball();
+  }
 }

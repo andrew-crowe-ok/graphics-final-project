@@ -1,19 +1,19 @@
 import { game, resetBall, teleportBall } from "../game/physics.js";
-import { PLAIN_FLOOR, getOrbitCamera, resetRenderTracking } from "../render/renderer.js";
+import { CIRCUIT_FLOOR, getOrbitCamera, resetRenderTracking } from "../render/renderer.js";
 
 const devTools = (() => {
   const DROP_POINTS = [[9.2, 29], [9.2, 60.8], [9.2, 72]];
   const state = {
     open: false,
-    speed: 0.35,
+    speed: 1.0,
     paused: false,
     stepPending: false,
     bloom: true,
     trail: true,
     shadows: true,
     palette: -1,
-    mirror: 0.3,
-    floor: PLAIN_FLOOR,
+    mirror: 0.25,
+    floor: CIRCUIT_FLOOR,
   };
 
 
@@ -27,20 +27,19 @@ const devTools = (() => {
     <div class="dev-row">
       <span>Floor</span>
       <div class="dev-swatches" id="devFloors">
-        <button title="Circuit (F)" style="background-image: url(textures/thumbs/circuit.png)"></button>
+        <button class="active" title="Circuit (F)" style="background-image: url(textures/thumbs/circuit.png)"></button>
         <button title="Conformal (F)" style="background-image: url(textures/thumbs/conformal.png)"></button>
-        <button class="active" title="Plain (F)" style="background-image: url(textures/thumbs/plain.png)"></button>
       </div>
     </div>
     <div class="dev-row">
       <span>Mirror</span>
-      <input id="devMirror" type="range" min="0" max="1" step="0.1" value="0.3">
-      <output id="devMirrorValue">0.3</output>
+      <input id="devMirror" type="range" min="0" max="1" step="0.05" value="0.25">
+      <output id="devMirrorValue">0.25</output>
     </div>
     <div class="dev-row">
       <span>Speed</span>
-      <input id="devSpeed" type="range" min="0.05" max="2" step="0.05" value="0.35">
-      <output id="devSpeedValue">0.35x</output>
+      <input id="devSpeed" type="range" min="0.05" max="2" step="0.05" value="1">
+      <output id="devSpeedValue">1.00x</output>
     </div>
     <div class="dev-btns">
       <button id="devPause">Pause (P)</button>
@@ -91,7 +90,7 @@ const devTools = (() => {
 
   function setMirror(v) {
     state.mirror = Number(v);
-    mirrorOutput.textContent = state.mirror.toFixed(1);
+    mirrorOutput.textContent = state.mirror.toFixed(2);
   }
 
   function toggle(force) {

@@ -7,9 +7,12 @@ const SOUNDS = {
 const SOUND_GAP = 0.08;
 const MUSIC_PATH = "sounds/edm.mp3";
 const DEFAULT_MUSIC_VOLUME = 0.25;
+const DEFAULT_SFX_VOLUME = 0.8;
 
 export function createSoundPlayer() {
   const audio = new AudioContext();
+  const sfxGain = audio.createGain();
+  sfxGain.connect(audio.destination);
   const soundBuffers = {};
   const lastPlayed = {};
   const musicElement = new Audio();
@@ -19,10 +22,17 @@ export function createSoundPlayer() {
   musicElement.volume = DEFAULT_MUSIC_VOLUME;
   let musicEnabled = true;
   let musicVolume = DEFAULT_MUSIC_VOLUME;
+  let sfxEnabled = true;
+  let sfxVolume = DEFAULT_SFX_VOLUME;
   let musicStartPending = false;
   let musicStartAttempt = 0;
   let userActivated = false;
   let isHelpOpen = () => false;
+
+  function syncSfxGain() {
+    sfxGain.gain.value = sfxEnabled ? sfxVolume : 0;
+  }
+  syncSfxGain();
 
   for (const [name, path] of Object.entries(SOUNDS)) {
     fetch(new URL(`../../${path}`, import.meta.url))
@@ -55,7 +65,7 @@ export function createSoundPlayer() {
   }
 
   function resume(event) {
-    if (event?.target instanceof Element && event.target.closest("#musicToggle")) return;
+    if (event?.target instanceof Element && event.target.closest("#musicToggle, #sfxToggle")) return;
     userActivated = true;
     if (!isHelpOpen()) {
       startMusic();
@@ -87,13 +97,27 @@ export function createSoundPlayer() {
     return musicEnabled;
   }
 
+  function setSfxEnabled(enabled) {
+    sfxEnabled = Boolean(enabled);
+    syncSfxGain();
+  }
+
+  function toggleSfx() {
+    userActivated = true;
+    setSfxEnabled(!sfxEnabled);
+    if (sfxEnabled && !isHelpOpen()) {
+      audio.resume().catch(error => console.error("Could not resume audio:", error));
+    }
+    return sfxEnabled;
+  }
+
   return {
     play(name) {
-      if (!soundBuffers[name] || audio.currentTime - (lastPlayed[name] ?? -SOUND_GAP) < SOUND_GAP) return;
+      if (!sfxEnabled || !soundBuffers[name] || audio.currentTime - (lastPlayed[name] ?? -SOUND_GAP) < SOUND_GAP) return;
       lastPlayed[name] = audio.currentTime;
       const source = audio.createBufferSource();
       source.buffer = soundBuffers[name];
-      source.connect(audio.destination);
+      source.connect(sfxGain);
       source.start();
     },
     setMusicEnabled,
@@ -101,6 +125,12 @@ export function createSoundPlayer() {
     setMusicVolume(volume) {
       musicVolume = Math.max(0, Math.min(1, Number(volume)));
       musicElement.volume = musicVolume;
+    },
+    setSfxEnabled,
+    toggleSfx,
+    setSfxVolume(volume) {
+      sfxVolume = Math.max(0, Math.min(1, Number(volume)));
+      syncSfxGain();
     },
     suspend() {
       musicStartAttempt++;

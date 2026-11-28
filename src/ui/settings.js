@@ -11,6 +11,9 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
   const musicToggle = document.getElementById("musicToggle");
   const musicVolume = document.getElementById("musicVolume");
   const musicVolumeValue = document.getElementById("musicVolumeValue");
+  const sfxToggle = document.getElementById("sfxToggle");
+  const sfxVolume = document.getElementById("sfxVolume");
+  const sfxVolumeValue = document.getElementById("sfxVolumeValue");
   const uiDock = document.getElementById("uiDock");
   const cameraRow = document.getElementById("cameraRow");
   const helpBtn = document.getElementById("helpBtn");
@@ -67,6 +70,24 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
   audio.setMusicEnabled(musicEnabled);
   audio.setMusicVolume(Number(musicVolume.value));
   updateMusicToggle();
+
+  let sfxEnabled = true;
+  function updateSfxToggle() {
+    sfxToggle.textContent = sfxEnabled ? "SFX On" : "SFX Off";
+    sfxToggle.setAttribute("aria-pressed", String(sfxEnabled));
+  }
+  sfxToggle.addEventListener("click", () => {
+    sfxEnabled = audio.toggleSfx();
+    updateSfxToggle();
+  });
+  sfxVolume.addEventListener("input", () => {
+    const volume = Number(sfxVolume.value);
+    audio.setSfxVolume(volume);
+    sfxVolumeValue.textContent = `${Math.round(volume * 100)}%`;
+  });
+  audio.setSfxEnabled(sfxEnabled);
+  audio.setSfxVolume(Number(sfxVolume.value));
+  updateSfxToggle();
 
   window.addEventListener("wheel", event => {
     if (help.open || (event.target instanceof Element && event.target.closest("#uiDock, #help"))) return;

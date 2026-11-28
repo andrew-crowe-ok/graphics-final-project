@@ -1,7 +1,7 @@
 const DEFAULTS = {
   angle: 0.10,
   arms: 4.0,
-  strength: 0.75,
+  strength: 0.55,
   repeat: 5.0,
   frameScale: 0.52,
   pivotX: 0.5,

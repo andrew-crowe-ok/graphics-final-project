@@ -2,10 +2,10 @@
 precision highp float;
 
 const int NO_MAPPING = 0, EMISSION_MAPPING = 1, FLOOR_MAPPING = 2;
-const int CIRCUIT_FLOOR = 0, CONFORMAL_FLOOR = 1, PLAIN_FLOOR = 2;
+const int CIRCUIT_FLOOR = 0, CONFORMAL_FLOOR = 1;
 const int MAX_ARROWS = 32;
 const float ARROW_FLASH = 8.0, ARROW_HALO = 0.6;
-const float CONFORMAL_GAIN = 0.8, PLAIN_GRAY = 128.0 / 255.0;
+const float CONFORMAL_GAIN = 0.8;
 const float Ka = 1.6;
 const float Kd = 0.6;
 const float FOG_START = 22.0, FOG_DENSITY = 0.02;
@@ -79,7 +79,6 @@ vec2 floorUv(vec2 uv, vec4 rect) {
 
 vec3 floorEmission(vec3 texel) {
   if (uFloorStyle == CONFORMAL_FLOOR) return CONFORMAL_GAIN * texel;
-  if (uFloorStyle == PLAIN_FLOOR) return uFloorEmissive * PLAIN_GRAY;
   return uFloorEmissive * texel;
 }
 

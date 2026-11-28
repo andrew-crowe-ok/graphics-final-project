@@ -43,6 +43,13 @@
         <output id="musicVolumeValue" for="musicVolume">25%</output>
       </div>
 
+      <div class="setting" id="sfxSetting">
+        <button id="sfxToggle" type="button" aria-pressed="true">SFX On</button>
+        <input id="sfxVolume" type="range" min="0" max="1" step="0.01" value="0.8"
+               aria-label="SFX volume">
+        <output id="sfxVolumeValue" for="sfxVolume">80%</output>
+      </div>
+
       <!-- Difficulty -->
       <label class="setting" id="difficulty">
         Difficulty
@@ -51,8 +58,8 @@
           type="range"
           min="0"
           max="10"
-          value="5">
-        <output id="difficultyValue">5</output>
+          value="3">
+        <output id="difficultyValue">3</output>
       </label>
 
       <!-- ===================================
@@ -100,8 +107,8 @@
             min="0"
             max="1"
             step="0.01"
-            value="0.75">
-          <output>0.75</output>
+            value="0.55">
+          <output>0.55</output>
         </div>
 
         <div class="escherRow">

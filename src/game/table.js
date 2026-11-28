@@ -1,21 +1,21 @@
 export const BALL_RADIUS = 0.5;
-export const GRAVITY = 30;
+export const GRAVITY = 10;
 export const SUBSTEPS = 8;
-export const MAX_SPEED = 72;
-export const LAUNCH_SPEED = 44, LAUNCH_CHARGE_SPEED = 24;
-export const MULTIBALL_SCORE = 1000;
+export const MAX_SPEED = 42;
+export const LAUNCH_SPEED = 26, LAUNCH_CHARGE_SPEED = 14;
+export const MULTIBALL_SCORE = 1000, MULTIBALL_STEP = 1500, MAX_ACTIVE_BALLS = 3;
 export const LANE_X = 18.4;
 export const FLIPPER_Y = 4.6;
 export const GATE_X = 9.2;
 export const GATE_HALF = 2.0;
 export const TILT_MAX = 0.08;
 export const TILT_SPEED = 0.6;
-export const TILT_GRAVITY = 750;
-export const ARROW_REACH = 1.0, ARROW_BOOST = 2.5, LANE_BOOST = 5;
+export const TILT_GRAVITY = 250;
+export const ARROW_REACH = 1.0, ARROW_BOOST = 1.5, LANE_BOOST = 3;
 export const ARROW_LIT = 0.25;
 export const LAUNCH_FLASH = 0.3;
-export const AIM_SPACING = 0.4, AIM_MARGIN = 0.05, AIM_SPEED_STEP = 2, AIM_TARGET_SPREAD = 1.5, AIM_TARGET_STEP = 0.25;
-export const WALL_SOUND_DV = 3;
+export const AIM_SPACING = 0.4, AIM_MARGIN = 0.05, AIM_SPEED_STEP = 1.2, AIM_TARGET_SPREAD = 1.5, AIM_TARGET_STEP = 0.25;
+export const WALL_SOUND_DV = 2;
 
 function arc(cx, cy, r, from, to, n = 10) {
   const pts = [];
@@ -42,7 +42,7 @@ function makeFlipper(pivot, side, restAngle = -0.5, upAngle = 0.45) {
     radius: 0.3,
     restAngle,
     upAngle,
-    speed: 18,
+    speed: 11,
     angle: restAngle,
     omega: 0,
     pressed: false,
@@ -114,14 +114,14 @@ export const table = {
     ...GATES.flatMap(g => g.walls),
   ],
   bumpers: [
-    { c: [6, 24], r: 1.2, kick: 22, points: 100, lit: 0 },
-    { c: [12.4, 24], r: 1.2, kick: 22, points: 100, lit: 0 },
-    { c: [9.2, 19], r: 1.2, kick: 22, points: 100, lit: 0 },
-    { c: [5.6, 51], r: 1.0, kick: 22, points: 200, lit: 0 },
-    { c: [12.8, 51], r: 1.0, kick: 22, points: 200, lit: 0 },
-    { c: [6.2, 75.5], r: 1.0, kick: 22, points: 500, lit: 0 },
-    { c: [12.2, 75.5], r: 1.0, kick: 22, points: 500, lit: 0 },
-    { c: [9.2, 77.5], r: 1.0, kick: 22, points: 500, lit: 0 },
+    { c: [6, 24], r: 1.2, kick: 13, points: 100, lit: 0 },
+    { c: [12.4, 24], r: 1.2, kick: 13, points: 100, lit: 0 },
+    { c: [9.2, 19], r: 1.2, kick: 13, points: 100, lit: 0 },
+    { c: [5.6, 51], r: 1.0, kick: 13, points: 200, lit: 0 },
+    { c: [12.8, 51], r: 1.0, kick: 13, points: 200, lit: 0 },
+    { c: [6.2, 75.5], r: 1.0, kick: 13, points: 500, lit: 0 },
+    { c: [12.2, 75.5], r: 1.0, kick: 13, points: 500, lit: 0 },
+    { c: [9.2, 77.5], r: 1.0, kick: 13, points: 500, lit: 0 },
   ],
   flippers: [
     makeFlipper([5.4, 4.6], +1),
