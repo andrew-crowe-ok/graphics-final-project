@@ -12,10 +12,10 @@ src/
   main.js                      # Browser entry; reports asynchronous startup failures
   app.js                       # Wires subsystems, owns game lifecycle and frame loop
   audio/
-    sounds.js                  # Streamed EDM loop/gain controls, SFX loading and playback throttling
+    sounds.js                  # Streamed EDM loop, Web Audio SFX gain/mute controls, and playback throttling
   devtools/
-    devtools.js                # Debug controls, teleport/pause, render options and stats
-    devtools.css               # Developer panel styling
+    devtools.js                # Unified Options panel (Audio, Visual, Gameplay, Debug), hotkeys, and stats
+    devtools.css               # Options panel and section card styling
   game/
     table.js                   # Board dimensions, tuning constants, static table geometry
     physics.js                 # Game state, per-ball contacts, multiball and physics simulation
@@ -27,7 +27,7 @@ src/
   math/
     mat4.js                    # Column-major 4x4 matrices and vector helpers
   render/
-    renderer.js                # WebGL setup, fixed Table/Corner cameras, scene and post-processing
+    renderer.js                # WebGL setup, Table/Corner/Ball cameras, scene, PiP inset, and post-processing
     passes/
       escher.js                # Isolated GPU conformal post-processing pass
     shaders/
@@ -50,18 +50,18 @@ src/
     help.js                    # Help dialog behavior
     hud.js                     # HUD score/status updates
     secondary-view.js          # Multiball secondary-field inset overlay and bounds
-    settings.js                # Camera, music, difficulty, zoom, touch layout and insets
+    settings.js                # Camera presets, audio/difficulty bindings, orbit/zoom, touch layout and insets
 textures/                      # Playfield, environment, and developer-preview textures
 sounds/                        # Sound effects and music assets
 ```
 
 ## Startup and frame flow
 
-1. `index.html` loads `styles/main.css`, `src/devtools/devtools.css`, and only `src/main.js`.
+1. `index.html` loads `src/devtools/devtools.css`, `styles/main.css`, and only `src/main.js`.
 2. `src/main.js` dynamically imports `app.js` so shader/module load failures can be reported in the page.
-3. `app.js` creates audio and UI controllers, connects keyboard/touch controls to game actions, starts a new game, and schedules the frame loop.
-4. Each frame advances `game/physics.js` unless the help dialog is open, plays queued effects, calls `render()`, then updates HUD and developer statistics. The audio context starts the looping EDM track after a user gesture and pauses while help is open.
-5. `renderer.js` owns WebGL resources and orchestrates scene rendering and post-processes. It draws every active ball with the existing sphere material/reflection treatment and maintains the existing trail effect per ball. Table Cam and Corner Cam remain the primary views; when active balls occupy different fields, a scissored secondary camera pass shows the other field in a responsive inset before the shared resolve and post-processing. The conformal effect implementation is isolated in `passes/escher.js`.
+3. `app.js` creates audio and UI controllers, binds Options hotkeys, connects keyboard/touch controls to game actions, starts a new game, and schedules the frame loop.
+4. Each frame advances `game/physics.js` unless the Controls dialog is open, plays queued effects, calls `render()`, then updates HUD and Options telemetry. Audio starts the looping EDM track after a user gesture and pauses while the Controls dialog is open.
+5. `renderer.js` owns WebGL resources and orchestrates scene rendering and post-processes. It draws every active ball with the existing sphere material/reflection treatment and maintains a trail per ball. Table Cam, Corner Cam (with ball-following zoom tracking), and Ball Cam follow the lowest active ball on the main playfield; when active balls occupy different fields, a scissored secondary camera pass shows the highest upper field in a responsive inset before the shared resolve and post-processing. The floor defaults to Circuit (toggleable to Conformal), and the conformal post-process is isolated in `passes/escher.js`.
 
 ## Ownership and dependency rules
 
@@ -70,7 +70,7 @@ sounds/                        # Sound effects and music assets
 - `math/` and `geometry/` are reusable low-level modules with no application or DOM dependencies.
 - `render/` may read game/table state and use math/geometry, but input and UI must call its public renderer controls rather than mutate renderer internals.
 - `app.js` is the composition root: cross-system wiring belongs here, not in the game or renderer modules.
-- UI and input modules own DOM event binding and call injected game/controller actions. Audio owns EDM/SFX asset loading, looping playback, music controls, and SFX playback.
+- UI and input modules own DOM event binding and call injected game/controller actions. Audio owns EDM/SFX asset loading, looping playback, music/SFX gain and mute controls, and SFX playback.
 - `ui/secondary-view.js` owns the inset frame and label; `renderer.js` obtains its bounds through the injected view interface and clips the secondary camera pass to that rectangle.
 - Keep static asset URLs relative to their owning file or the page; do not use root-absolute paths, so the game works under the GitHub Pages repository subpath.
 
@@ -93,4 +93,4 @@ Use the existing editor's GLSL language support on these files. When adding a sh
 
 ## Local verification
 
-Serve the repository over HTTP(S), not `file://`, so native modules, fetched GLSL assets, and audio assets are permitted. Check the browser console for module, asset, shader compilation, and WebGL errors. Exercise Table Cam and Corner Cam, keyboard and touch controls, help/settings, music/SFX, multiball collisions and drains, the secondary-field inset, trails, and developer options after changing application wiring.
+Serve the repository over HTTP(S), not `file://`, so native modules, fetched GLSL assets, and audio assets are permitted. Check the browser console for module, asset, shader compilation, and WebGL errors. Exercise Table Cam, Corner Cam, and Ball Cam, keyboard and touch controls, Controls (`H`) and Options (`O`) panels, music/SFX toggles, repeatable multiball collisions and drains, the secondary-field inset, trails, and floor/conformal toggles after changing application wiring.
