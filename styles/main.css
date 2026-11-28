@@ -1,8 +1,28 @@
+    :root {
+      --bg: #020a1c;
+      --ink-dark: #02060f;
+      --accent: #39c6ff;
+      --accent-soft: #63d2ff;
+      --accent-text: #9fe6ff;
+      --text: #dff6ff;
+      --text-soft: #b8e2f8;
+      --text-muted: #8cc9e8;
+      --panel-bg: rgba(3, 12, 30, 0.94);
+      --header-bg: rgba(5, 16, 38, 0.92);
+      --card-bg: rgba(8, 22, 48, 0.6);
+      --surface-dark: rgba(2, 8, 20, 0.82);
+      --control-bg: rgba(12, 28, 56, 0.88);
+      --control-bg-hover: rgba(20, 48, 92, 0.92);
+      --border-subtle: rgba(80, 200, 255, 0.2);
+      --border: rgba(80, 200, 255, 0.38);
+      --border-strong: rgba(80, 200, 255, 0.55);
+    }
+
     html, body {
       margin: 0;
       height: 100%;
       overflow: hidden;
-      background: #020a1c;
+      background: var(--bg);
     }
 
     body {
@@ -74,12 +94,12 @@
        Shared button styling
        ----------------------------------------- */
 
-    #cameraBtn, #helpBtn, #musicToggle, #sfxToggle, #help button {
+    #cameraBtn, #helpBtn, #optionsBtn, #musicToggle, #sfxToggle, #help button {
       padding: 6px 11px;
       font: 600 12px system-ui, sans-serif;
-      color: #9fe6ff;
+      color: var(--accent-text);
       cursor: pointer;
-      text-shadow: 0 0 6px #39c6ff;
+      text-shadow: 0 0 6px var(--accent);
       background: rgba(2, 10, 26, 0.85);
       border: 1px solid rgba(80, 200, 255, 0.6);
       border-radius: 20px;
@@ -154,195 +174,6 @@
     }
 
     /* -----------------------------------------
-       Audio and Difficulty rows inside Options
-       ----------------------------------------- */
-
-    #optionsPanel .setting {
-      display: grid;
-      grid-template-columns: 102px minmax(0, 1fr) 3.1em;
-      align-items: center;
-      gap: 8px;
-      width: 100%;
-      padding: 0;
-      font: 600 11.5px system-ui, sans-serif;
-      color: #b8e2f8;
-      text-shadow: none;
-      background: none;
-      border: 0;
-      border-radius: 0;
-      box-shadow: none;
-    }
-
-    #optionsPanel #difficulty {
-      grid-template-columns: 62px minmax(0, 1fr) 3.1em;
-    }
-
-    #musicToggle, #sfxToggle {
-      padding: 5px 7px;
-      width: 100%;
-      font-size: 11px;
-      border-radius: 8px;
-      white-space: nowrap;
-      text-align: center;
-      box-shadow: none;
-      text-shadow: none;
-      background: rgba(57, 198, 255, 0.14);
-      border-color: rgba(80, 200, 255, 0.52);
-      color: #dff6ff;
-      transition: opacity 0.12s, background 0.12s, border-color 0.12s;
-    }
-
-    #musicToggle[aria-pressed="false"],
-    #sfxToggle[aria-pressed="false"] {
-      opacity: 0.58;
-      background: rgba(12, 24, 48, 0.72);
-      border-color: rgba(80, 200, 255, 0.24);
-      color: #8bb4cc;
-    }
-
-    #optionsPanel .setting input {
-      width: 100%;
-      min-width: 0;
-      accent-color: #39c6ff;
-      touch-action: pan-x;
-    }
-
-    #optionsPanel .setting output {
-      text-align: right;
-      font: 600 11.5px monospace;
-      font-variant-numeric: tabular-nums;
-      color: #9fe6ff;
-    }
-
-    /* -----------------------------------------
-       Conformal Mapping controls (inside Visual)
-       ----------------------------------------- */
-
-    #escherControls {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 7px 9px;
-      border: 1px solid rgba(80, 200, 255, 0.26);
-      border-radius: 8px;
-      background: rgba(3, 10, 26, 0.68);
-      box-shadow: none;
-      font: 11.5px system-ui, sans-serif;
-    }
-
-    #escherControls summary {
-      cursor: pointer;
-      list-style: none;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 700;
-      font-size: 12px;
-      color: #bceeff;
-    }
-
-    #escherControls summary::-webkit-details-marker {
-      display: none;
-    }
-
-    #escherControls summary::after {
-      content: "▸";
-      display: inline-block;
-      width: 12px;
-      text-align: center;
-      flex-shrink: 0;
-      font-size: 11px;
-      color: #63d2ff;
-      transition: transform 0.15s ease;
-    }
-
-    #escherControls[open] summary::after {
-      transform: rotate(90deg);
-    }
-
-    #escherControls summary > span:first-child {
-      margin-right: auto;
-    }
-
-    .opt-badge {
-      padding: 2px 6px;
-      border-radius: 999px;
-      font: 700 9.5px/1.1 monospace;
-      letter-spacing: 0.08em;
-      color: #02060f;
-      background: #39c6ff;
-    }
-
-    .opt-badge.off {
-      color: #8bb4cc;
-      background: rgba(80, 200, 255, 0.14);
-      border: 1px solid rgba(80, 200, 255, 0.28);
-    }
-
-    .escher-toggle {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 9px;
-      padding: 5px 8px;
-      border-radius: 7px;
-      cursor: pointer;
-      color: #dff6ff;
-      font-weight: 600;
-      background: rgba(12, 28, 56, 0.72);
-      border: 1px solid rgba(80, 200, 255, 0.24);
-    }
-
-    .escher-toggle:has(input:checked) {
-      background: rgba(57, 198, 255, 0.16);
-      border-color: rgba(80, 200, 255, 0.55);
-    }
-
-    .escherRow {
-      display: grid;
-      grid-template-columns: 74px minmax(0, 1fr) 3.1em;
-      align-items: center;
-      gap: 8px;
-      margin-top: 8px;
-      color: #a9d6f0;
-    }
-
-    .escherRow input {
-      width: 100%;
-      min-width: 0;
-      accent-color: #39c6ff;
-      touch-action: pan-x;
-    }
-
-    .escherRow output {
-      color: #9fe6ff;
-      text-align: right;
-      font: 600 11px monospace;
-      font-variant-numeric: tabular-nums;
-    }
-
-    #escherReset {
-      width: 100%;
-      margin-top: 10px;
-      padding: 5px 10px;
-      font: 600 11px system-ui, sans-serif;
-      background: rgba(12, 28, 56, 0.88);
-      color: #dff6ff;
-      border: 1px solid rgba(80, 200, 255, 0.42);
-      border-radius: 7px;
-      cursor: pointer;
-    }
-
-    #escherReset:hover {
-      border-color: #9fe6ff;
-      background: rgba(20, 48, 92, 0.92);
-    }
-
-    #escherEnabled {
-      accent-color: #39c6ff;
-      margin: 0;
-    }
-
-    /* -----------------------------------------
        Help dialog
        ----------------------------------------- */
 
@@ -354,13 +185,13 @@
       overflow: hidden;
 
       border-radius: 16px;
-      color: #dff6ff;
+      color: var(--text);
       font: 13.5px system-ui, sans-serif;
 
-      background: rgba(3, 12, 30, 0.95);
+      background: var(--panel-bg);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(80, 200, 255, 0.52);
+      border: 1px solid var(--border-strong);
 
       box-shadow:
         0 18px 44px rgba(0, 4, 16, 0.78),
@@ -785,10 +616,6 @@
       body.touch #uiDock {
         width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
       }
-    }
-
-    body.touch #optionsPanel .setting {
-      grid-template-columns: 82px minmax(0, 1fr) 3.1em;
     }
 
     body.touch #secondaryView {

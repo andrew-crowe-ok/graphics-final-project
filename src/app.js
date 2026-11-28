@@ -2,11 +2,11 @@ import { createSoundPlayer } from "./audio/sounds.js";
 import { installKeyboard } from "./input/keyboard.js";
 import { installTouchControls } from "./input/touch.js";
 import { game, newGame, setFlipper, setPlunger, setTilt, setTiltStick, stepPhysics } from "./game/physics.js";
-import { devTools } from "./devtools/devtools.js";
 import { orbitCamera, render, setOrbitCamera } from "./render/renderer.js";
 import { createHelpDialog } from "./ui/help.js";
 import { createHud } from "./ui/hud.js";
 import { installEscherControls } from "./ui/escher-controls.js";
+import { createOptions } from "./ui/options.js";
 import { createSettings } from "./ui/settings.js";
 import { createSecondaryView } from "./ui/secondary-view.js";
 
@@ -17,19 +17,20 @@ export function startApp() {
   const secondaryView = createSecondaryView();
 
   let touchControls;
-  const settings = createSettings({
+  let settings;
+  const options = createOptions({
+    toggleMusic: () => settings.toggleMusic(),
+    toggleSfx: () => settings.toggleSfx(),
+    toggleEscher: escher.toggle,
+  });
+  settings = createSettings({
     game,
     help: help.dialog,
-    devTools,
+    options,
     audio,
     orbitCamera,
     setOrbitCamera,
     resetTilt: () => touchControls?.resetTilt(),
-  });
-  devTools.bindActions({
-    toggleMusic: settings.toggleMusic,
-    toggleSfx: settings.toggleSfx,
-    toggleEscher: escher.toggle,
   });
   touchControls = installTouchControls({
     game,
@@ -57,7 +58,7 @@ export function startApp() {
     setTilt,
     setPlunger,
     toggleCamera: settings.toggleCamera,
-    devTools,
+    options,
     releaseAllInputs,
   });
   const updateHud = createHud(game, touchControls.sync);
@@ -69,17 +70,17 @@ export function startApp() {
   function frame(now) {
     const dt = Math.max(0, Math.min((now - last) / 1000, 1 / 30));
     last = now;
-    const simDt = devTools.stepDt(dt);
+    const simDt = options.stepDt(dt);
     if (!help.dialog.open) stepPhysics(simDt);
     for (const name of game.sounds) audio.play(name);
     game.sounds.clear();
     render(dt, settings.insets, settings.camera.ballCam, settings.zoom, {
-      ...devTools.renderOptions(simDt),
+      ...options.renderOptions(simDt),
       escherParams: escher.params,
       secondaryView,
     });
     updateHud();
-    devTools.updateStats(dt, settings.zoom);
+    options.updateStats(dt, settings.zoom);
     requestAnimationFrame(frame);
   }
 

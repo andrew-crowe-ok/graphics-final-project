@@ -7,15 +7,13 @@ This document is the maintained map of the Pinball codebase. Update it when movi
 ```text
 index.html                     # Semantic UI shell; loads styles and one JS entry point
 styles/
-  main.css                     # Page layout, HUD, help, settings, and touch controls
+  main.css                     # Shared theme variables, page layout, HUD, Controls dialog, touch controls
+  options.css                  # Unified Options panel and Conformal Mapping dropdown styling
 src/
   main.js                      # Browser entry; reports asynchronous startup failures
   app.js                       # Wires subsystems, owns game lifecycle and frame loop
   audio/
     sounds.js                  # Streamed EDM loop, Web Audio SFX gain/mute controls, and playback throttling
-  devtools/
-    devtools.js                # Unified Options panel (Audio, Visual, Gameplay, Debug), hotkeys, and stats
-    devtools.css               # Options panel and section card styling
   game/
     table.js                   # Board dimensions, tuning constants, static table geometry
     physics.js                 # Game state, per-ball contacts, multiball and physics simulation
@@ -47,8 +45,9 @@ src/
       escher.frag.glsl         # Conformal post-process fragment stage
   ui/
     escher-controls.js         # Conformal mapping controls and parameter state
-    help.js                    # Help dialog behavior
+    help.js                    # Controls dialog behavior
     hud.js                     # HUD score/status updates
+    options.js                 # Unified Options panel (Audio, Visual, Gameplay, Debug), hotkeys, and stats
     secondary-view.js          # Multiball secondary-field inset overlay and bounds
     settings.js                # Camera presets, audio/difficulty bindings, orbit/zoom, touch layout and insets
 textures/                      # Playfield, environment, and developer-preview textures
@@ -57,7 +56,7 @@ sounds/                        # Sound effects and music assets
 
 ## Startup and frame flow
 
-1. `index.html` loads `src/devtools/devtools.css`, `styles/main.css`, and only `src/main.js`.
+1. `index.html` loads `styles/main.css`, `styles/options.css`, and only `src/main.js`.
 2. `src/main.js` dynamically imports `app.js` so shader/module load failures can be reported in the page.
 3. `app.js` creates audio and UI controllers, binds Options hotkeys, connects keyboard/touch controls to game actions, starts a new game, and schedules the frame loop.
 4. Each frame advances `game/physics.js` unless the Controls dialog is open, plays queued effects, calls `render()`, then updates HUD and Options telemetry. Audio starts the looping EDM track after a user gesture and pauses while the Controls dialog is open.

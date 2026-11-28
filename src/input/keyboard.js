@@ -6,7 +6,7 @@ const TILT_KEYS = { KeyA: 0, KeyD: 1, KeyS: 2, KeyW: 3 };
 const PLUNGER_KEYS = new Set(["Space", "ArrowDown"]);
 
 export function installKeyboard({
-  help, setTouchMode, setFlipper, setTilt, setPlunger, toggleCamera, devTools, releaseAllInputs,
+  help, setTouchMode, setFlipper, setTilt, setPlunger, toggleCamera, options, releaseAllInputs,
 }) {
   const heldKeys = new Set();
   const hasHeldKey = predicate => [...heldKeys].some(predicate);
@@ -31,7 +31,7 @@ export function installKeyboard({
       if (down || !held) setPlunger(held);
     } else if (event.code === "KeyC") {
       if (down) toggleCamera();
-    } else if (!devTools.handleKey(event.code, down)) return;
+    } else if (!options.handleKey(event.code, down)) return;
     event.preventDefault();
   }
 

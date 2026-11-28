@@ -4,7 +4,7 @@ const CAMERAS = [
   { name: "Ball Cam", ballCam: true, yaw: 0, pitch: 0, zoom: 1 },
 ];
 
-export function createSettings({ game, help, devTools, audio, orbitCamera, setOrbitCamera, resetTilt }) {
+export function createSettings({ game, help, options, audio, orbitCamera, setOrbitCamera, resetTilt }) {
   const canvas = document.getElementById("glcanvas");
   const cameraBtn = document.getElementById("cameraBtn");
   const difficultySlider = document.getElementById("difficultySlider");
@@ -157,7 +157,7 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
     const button = document.getElementById("optionsBtn");
     if (!button) return;
     button.textContent = isCompact() ? "⚙ Options" : "⚙ Options (O)";
-    button.classList.toggle("active", devTools.state.open);
+    button.classList.toggle("active", options.state.open);
   }
 
   function syncMobileControls() {
@@ -172,7 +172,7 @@ export function createSettings({ game, help, devTools, audio, orbitCamera, setOr
     if (document.body.classList.contains("touch") === on) return;
     document.body.classList.toggle("touch", on);
     if (!on) resetTilt();
-    if (devTools.state.open) devTools.toggle(false);
+    if (options.state.open) options.toggle(false);
     syncMobileControls();
     measureInsets();
   }
