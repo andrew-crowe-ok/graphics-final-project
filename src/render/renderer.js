@@ -114,7 +114,19 @@ const CABINET = {
 };
 const WALL_HEIGHT = 1.0, WALL_THICK = 0.32;
 const FLIPPER_HEIGHT = 0.65;
-const COIL_RINGS = 6, COIL_START = 1.9, COIL_SPACING = 0.9, COIL_RADIUS = 0.62;
+const COIL_RINGS = 19, COIL_START = 1.9, COIL_SPACING = 0.55, COIL_RADIUS = 0.62;
+const ATTRACT_LIGHT_SCALE = 0.18;
+const ATTRACT_AMBIENT_SCALE = 0.32;
+const ATTRACT_DIM_EMISSIVE = 0.16;
+const ATTRACT_FLOOR_DIM = 0.2;
+const ATTRACT_FLASH_DURATION = 0.42;
+const ATTRACT_FLASH_INTERVAL = 1 / 2.8;
+const ATTRACT_COIL_SPEED = 18.0;
+const ATTRACT_COIL_DECAY = 0.085;
+const EDM_BPM = 106;
+const MAX_FLOOR_SPOTS = 8;
+const CENTER_EMBLEM = [9.2, 12.0];
+const BOTTOM_DOTS = [[7.4, 1.6], [9.2, 1.6], [11.0, 1.6]];
 const FIELD_FLOORS = ["textures/neon/playfield.png", "textures/neon/field2.png", "textures/neon/field3.png"];
 const NO_CLIP = [0, 0, 0, 1];
 
@@ -126,6 +138,22 @@ const BLOCKS = [
   [-14, 64, -6, 74, 6], [24, 68, 33, 78, 4], [-20, 78, -10, 90, 9], [22, 84, 32, 92, 6],
   [2, 88, 10, 96, 5], [12, 86, 20, 94, 8], [-10, 96, 0, 104, 4], [24, 98, 34, 108, 7],
 ];
+
+const BLOCK_PROPS = BLOCKS.map(([bx0, by0, bx1, by1, h], i) => {
+  const cx = (bx0 + bx1) * 0.5;
+  const cy = (by0 + by1) * 0.5;
+  return {
+    bx0, by0, bx1, by1, h,
+    offset: cx * 0.09 + cy * 0.08 + i * 0.55,
+    rate: 0.92 + ((i * 7) % 11) * 0.016,
+  };
+});
+
+const blockBob = {
+  phase: 0,
+  speed: 0.85,
+  amp: 0.28,
+};
 
 const CAMERA = {
   wide: { eye: [0, -37, 29], target: [0, -4, 0] },
@@ -173,7 +201,8 @@ const uniforms = getUniforms(program, ["uModelView", "uProjection", "uShadowMatr
   "uLightColor", "uUp", "uFogColor", "uColor", "uEmissive", "uTopEmissive", "uKs", "uShininess",
   "uReflectivity", "uMirror", "uShade", "uMapping", "uTexture", "uShadowMap", "uBoardOrigin", "uBoardX", "uBoardY",
   "uFloorNormal", "uFloorRects", "uFloorEmissive", "uFloorTex0", "uFloorTex1", "uFloorTex2", "uClipPlane",
-  "uScreenSize", "uReflection", "uFloorRect", "uArrows", "uView", "uEnvironment", "uFloorStyle"]);
+  "uScreenSize", "uReflection", "uFloorRect", "uArrows", "uFloorSpots", "uFloorBase", "uAmbientScale",
+  "uGridEffect", "uView", "uEnvironment", "uFloorStyle"]);
 gl.useProgram(program);
 gl.uniform1i(uniforms.uTexture, 0);
 gl.uniform1i(uniforms.uShadowMap, 1);
@@ -357,6 +386,232 @@ const WALL_POSTS = (() => {
   }
   return [...seen.values()];
 })();
+
+const ATTRACT_ELEMENTS = [
+  { kind: "bumper", index: 0, weight: 1.2, spot: [6, 24, 2.15] },
+  { kind: "bumper", index: 1, weight: 1.2, spot: [12.4, 24, 2.15] },
+  { kind: "bumper", index: 2, weight: 1.2, spot: [9.2, 19, 2.15] },
+  { kind: "flipper", index: 0, weight: 1.0 },
+  { kind: "flipper", index: 1, weight: 1.0 },
+  { kind: "flipper", index: 2, weight: 1.0 },
+  // Visible upper-deck bumpers & flippers (Gate 0 / lower Field 1)
+  { kind: "bumper", index: 3, weight: 0.4, spot: [5.6, 51, 1.9] },
+  { kind: "bumper", index: 4, weight: 0.4, spot: [12.8, 51, 1.9] },
+  { kind: "flipper", index: 3, weight: 0.35 },
+  { kind: "flipper", index: 4, weight: 0.35 },
+];
+
+const attract = {
+  wasActive: false,
+  time: 0,
+  nextTrigger: 0,
+  flashes: [],
+  recent: [],
+  bumpers: new Float32Array(table.bumpers.length),
+  flippers: new Float32Array(table.flippers.length),
+  arrows: new Float32Array(table.arrows.length),
+  coils: new Float32Array(COIL_RINGS),
+  spots: new Float32Array(MAX_FLOOR_SPOTS * 4),
+};
+
+const gridBeat = {
+  time: 0,
+  beatIndex: 0,
+  beatPhase: 0,
+  playBlend: 0,
+  energy: 0,
+  ceilingScale: 1,
+};
+
+function updateGridEffect(dt) {
+  gridBeat.time += dt;
+
+  const beats = gridBeat.time * (EDM_BPM / 60);
+  gridBeat.beatIndex = Math.floor(beats);
+  gridBeat.beatPhase = beats - gridBeat.beatIndex;
+
+  const targetPlay = game.attract ? 0 : 1;
+  gridBeat.playBlend += (targetPlay - gridBeat.playBlend) * smoothFactor(0.12, dt);
+
+  const comboEnergy = clamp((game.multiplier - 1) / 4, 0, 1) * 0.65;
+  const multiballEnergy = game.activeBalls.length > 1 ? 0.35 : 0;
+  const hitKick = table.bumpers.some(bp => bp.lit > 0) ? 0.2 : 0;
+  const targetEnergy = game.attract ? 0 : clamp(comboEnergy + multiballEnergy + hitKick, 0, 1);
+  gridBeat.energy += (targetEnergy - gridBeat.energy) * smoothFactor(0.15, dt);
+
+  const kick = Math.exp(-gridBeat.beatPhase * 4.5);
+  const offKick = Math.exp(-((gridBeat.beatPhase + 0.5) % 1) * 6.0);
+  const attractCeiling = 0.65;
+  const playCeiling = 0.9 + 0.65 * kick + 0.3 * offKick * (0.4 + 0.6 * gridBeat.energy) + 0.25 * gridBeat.energy;
+  gridBeat.ceilingScale = attractCeiling + (playCeiling - attractCeiling) * gridBeat.playBlend;
+
+  const bobBlend = smoothFactor(0.06, dt);
+  const targetBobSpeed = game.attract ? 0.85 : 2.35 + 0.85 * gridBeat.energy;
+  const targetBobAmp = game.attract ? 0.28 : 1.15 + 0.4 * gridBeat.energy;
+  blockBob.speed += (targetBobSpeed - blockBob.speed) * bobBlend;
+  blockBob.amp += (targetBobAmp - blockBob.amp) * bobBlend;
+  blockBob.phase += dt * blockBob.speed;
+}
+
+function flashEnvelope(age, duration) {
+  const t = age / duration;
+  if (t <= 0 || t >= 1) return 0;
+  if (t < 0.12) {
+    const u = t / 0.12;
+    return u * (2 - u);
+  }
+  if (t < 0.38) return 1;
+  const k = 1 - (t - 0.38) / 0.62;
+  return k * k;
+}
+
+function pickAttractElement() {
+  const recent = attract.recent;
+  let totalWeight = 0;
+  for (let i = 0; i < ATTRACT_ELEMENTS.length; i++) {
+    if (!recent.includes(i)) totalWeight += ATTRACT_ELEMENTS[i].weight;
+  }
+  let r = Math.random() * totalWeight;
+  for (let i = 0; i < ATTRACT_ELEMENTS.length; i++) {
+    if (recent.includes(i)) continue;
+    r -= ATTRACT_ELEMENTS[i].weight;
+    if (r <= 0) {
+      recent.push(i);
+      if (recent.length > 2) recent.shift();
+      return i;
+    }
+  }
+  return 0;
+}
+
+function resetAttractState() {
+  attract.time = 0;
+  attract.nextTrigger = 0;
+  attract.flashes.length = 0;
+  attract.recent.length = 0;
+  attract.bumpers.fill(0);
+  attract.flippers.fill(0);
+  attract.arrows.fill(0);
+  attract.coils.fill(0);
+  attract.spots.fill(0);
+}
+
+function updateAttract(dt) {
+  if (!game.attract) {
+    if (attract.wasActive) {
+      attract.wasActive = false;
+      resetAttractState();
+    }
+    return;
+  }
+  if (!attract.wasActive) {
+    attract.wasActive = true;
+    resetAttractState();
+  }
+
+  attract.time += dt;
+  attract.nextTrigger -= dt;
+  if (attract.nextTrigger <= 0) {
+    attract.flashes.push({ index: pickAttractElement(), age: 0 });
+    attract.nextTrigger = ATTRACT_FLASH_INTERVAL * (0.92 + Math.random() * 0.16);
+  }
+
+  attract.bumpers.fill(0);
+  attract.flippers.fill(0);
+  attract.arrows.fill(0);
+  attract.spots.fill(0);
+
+  let spotCount = 0;
+  function addSpot(x, y, intensity, radius) {
+    if (spotCount >= MAX_FLOOR_SPOTS || intensity <= 0.005) return;
+    const base = spotCount++ * 4;
+    attract.spots[base] = x;
+    attract.spots[base + 1] = y;
+    attract.spots[base + 2] = intensity;
+    attract.spots[base + 3] = radius;
+  }
+
+  // 1. Random bumper & flipper flashes (~3.5/sec with slight handoff overlap)
+  for (let i = attract.flashes.length - 1; i >= 0; i--) {
+    const f = attract.flashes[i];
+    f.age += dt;
+    if (f.age >= ATTRACT_FLASH_DURATION) {
+      attract.flashes.splice(i, 1);
+      continue;
+    }
+    const level = flashEnvelope(f.age, ATTRACT_FLASH_DURATION);
+    if (level <= 0) continue;
+    const el = ATTRACT_ELEMENTS[f.index];
+    if (el.kind === "bumper") {
+      attract.bumpers[el.index] = Math.max(attract.bumpers[el.index], level);
+      if (el.spot) addSpot(el.spot[0], el.spot[1], level * 0.65, el.spot[2]);
+    } else if (el.kind === "flipper") {
+      attract.flippers[el.index] = Math.max(attract.flippers[el.index], level);
+    }
+  }
+
+  // 2. Distinct choreographed floor patterns:
+  //    a) Directional runway arrow chase up the launch lane & across the top (0..13) + Field 1 center (14..20)
+  const f0Head = (attract.time * 10.5) % 18 - 1;
+  for (let i = 0; i < 14; i++) {
+    const behind = f0Head - i;
+    if (behind >= -0.6 && behind < 3.0) {
+      const w = behind < 0 ? 1 + behind / 0.6 : Math.pow(1 - behind / 3.0, 1.8);
+      attract.arrows[i] = w * 0.72;
+    }
+  }
+  const f1Head = (attract.time * 7.0) % 11 - 1;
+  for (let i = 0; i < 7; i++) {
+    const behind = f1Head - i;
+    if (behind >= -0.6 && behind < 2.4) {
+      const w = behind < 0 ? 1 + behind / 0.6 : Math.pow(1 - behind / 2.4, 1.8);
+      attract.arrows[14 + i] = w * 0.65;
+    }
+  }
+
+  //    b) Circular center target: smooth rhythmic breathing beacon (1 pulse per 4-beat EDM bar)
+  const barPhase = (attract.time * (EDM_BPM / 60) / 4) % 1;
+  const breath = 0.5 - 0.5 * Math.cos(barPhase * Math.PI * 2);
+  addSpot(CENTER_EMBLEM[0], CENTER_EMBLEM[1], Math.pow(breath, 1.6) * 0.95, 3.0);
+
+  //    c) Bottom 3 dots: orderly left -> center -> right -> center -> left ping-pong march
+  const dotPhase = (attract.time * 2.6) % 4;
+  const dotHead = dotPhase <= 2 ? dotPhase : 4 - dotPhase;
+  for (let d = 0; d < BOTTOM_DOTS.length; d++) {
+    const dist = Math.abs(d - dotHead);
+    if (dist < 0.85) {
+      const w = 0.5 * (1 + Math.cos(Math.PI * dist / 0.85));
+      addSpot(BOTTOM_DOTS[d][0], BOTTOM_DOTS[d][1], Math.pow(w, 1.8) * 1.15, 0.6);
+    }
+  }
+
+  // 3. Plunger coil rings: moving light up & down with a very short decaying tail
+  const span = COIL_RINGS - 1;
+  const decay = Math.exp(-dt / ATTRACT_COIL_DECAY);
+  for (let i = 0; i < COIL_RINGS; i++) {
+    attract.coils[i] *= decay;
+    if (attract.coils[i] < 0.01) attract.coils[i] = 0;
+  }
+  const steps = Math.max(1, Math.ceil(dt * ATTRACT_COIL_SPEED * 2));
+  const startTime = attract.time - dt;
+  for (let s = 1; s <= steps; s++) {
+    const t = startTime + (dt * s) / steps;
+    const phase = (t * ATTRACT_COIL_SPEED) % (span * 2);
+    const head = phase <= span ? phase : span * 2 - phase;
+    const stepDecay = Math.exp(-(dt * (steps - s) / steps) / ATTRACT_COIL_DECAY);
+    for (let i = 0; i < COIL_RINGS; i++) {
+      const dist = Math.abs(i - head);
+      if (dist >= 0.85) continue;
+      const w = 0.5 * (1 + Math.cos(Math.PI * dist / 0.85));
+      attract.coils[i] = Math.max(attract.coils[i], Math.pow(w, 2.2) * stepDecay);
+    }
+  }
+}
+
+function attractCoilBoost(i) {
+  const level = attract.coils[i];
+  return level * level * 1.4;
+}
 
 function createTrailBuffer(name, size) {
   const buffer = gl.createBuffer();
@@ -620,36 +875,39 @@ function drawCabinet(field, i) {
     ...split(X0, X1, holes).map(([a, b]) => [a, Y1 - e, b, Y1]),
   ];
   if (i === 0) rails.push([X0, Y0, X1, Y0 + e]);
-  for (const [a0, b0, a1, b1] of rails) draw(cubeMesh, box(a0, b0, wallTop, a1, b1, wallTop + 0.05), MATERIALS.rail);
+  const railBoost = game.attract ? ATTRACT_DIM_EMISSIVE : 1;
+  for (const [a0, b0, a1, b1] of rails) draw(cubeMesh, box(a0, b0, wallTop, a1, b1, wallTop + 0.05), MATERIALS.rail, railBoost);
 }
 
 function drawWall({ a, b, hidden }) {
   if (hidden) return;
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const boost = game.attract ? ATTRACT_DIM_EMISSIVE : 1;
   draw(cubeMesh, multiply(translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, WALL_HEIGHT / 2),
-    rotateZ(angle), scale(len / 2, WALL_THICK / 2, WALL_HEIGHT / 2)), MATERIALS.wall);
+    rotateZ(angle), scale(len / 2, WALL_THICK / 2, WALL_HEIGHT / 2)), MATERIALS.wall, boost);
 }
 
 function drawWallPost([x, y]) {
-  draw(cylinderMesh, post(x, y, WALL_THICK / 2, 0, WALL_HEIGHT), MATERIALS.wall);
+  draw(cylinderMesh, post(x, y, WALL_THICK / 2, 0, WALL_HEIGHT), MATERIALS.wall, game.attract ? ATTRACT_DIM_EMISSIVE : 1);
 }
 
-function drawBumper(bp) {
-  const flash = 1 + bp.lit * 25;
+function drawBumper(bp, i) {
+  const flash = game.attract ? attract.bumpers[i] * 2.6 : 1 + bp.lit * 25;
   const [x, y] = bp.c;
   draw(cylinderMesh, post(x, y, bp.r * 0.90, 0, 0.95), MATERIALS.bumper);
   draw(cylinderMesh, post(x, y, bp.r * 1.02, 0.12, 0.28), MATERIALS.bumperRing, flash);
   draw(cylinderMesh, post(x, y, bp.r * 0.75, 0.95, 0.14), MATERIALS.bumperCap, flash);
 }
 
-function drawFlipper(f) {
+function drawFlipper(f, i) {
   const mesh = getFlipperMesh(f);
   const worldAngle = f.side > 0 ? f.angle : Math.PI - f.angle;
   const frame = multiply(translate(f.pivot[0], f.pivot[1], 0), rotateZ(worldAngle));
   const h = FLIPPER_HEIGHT;
+  const boost = game.attract ? attract.flippers[i] * 1.7 : (f.pressed ? 1.6 : 1);
   draw(mesh, multiply(frame, scale(1, 1, 0.25)), MATERIALS.rubber);
-  draw(mesh, multiply(frame, translate(0, 0, 0.25), scale(1, 1, h - 0.25)), MATERIALS.flipper, f.pressed ? 1.6 : 1);
+  draw(mesh, multiply(frame, translate(0, 0, 0.25), scale(1, 1, h - 0.25)), MATERIALS.flipper, boost);
   draw(cylinderMesh, multiply(frame, post(0, 0, 0.22, h, 0.08)), MATERIALS.steel);
 }
 
@@ -657,9 +915,11 @@ function drawPlunger() {
   const x = (LANE_X + table.fields[0].x1) / 2;
   const flash = 3 * game.launch / LAUNCH_FLASH;
   for (let i = 0; i < COIL_RINGS; i++) {
-    const lit = clamp(game.charge * COIL_RINGS - i, 0, 1);
+    const boost = game.attract
+      ? attractCoilBoost(i)
+      : 0.04 + 0.5 * clamp(game.charge * COIL_RINGS - i, 0, 1) + flash;
     draw(torusMesh, multiply(translate(x, COIL_START + i * COIL_SPACING, BALL_RADIUS), scale(COIL_RADIUS, COIL_RADIUS, COIL_RADIUS)),
-      MATERIALS.coil, 0.04 + 0.5 * lit + flash);
+      MATERIALS.coil, boost);
   }
 }
 
@@ -680,11 +940,20 @@ function drawScene(withBall = true) {
   if (withBall) game.activeBalls.forEach(drawBall);
 }
 
+function blockBobOffset(b) {
+  const p = blockBob.phase * b.rate + b.offset;
+  const wave = 0.78 * Math.sin(p) + 0.22 * Math.sin(p * 1.73 + 1.1);
+  return wave * blockBob.amp;
+}
+
 function drawWorld() {
   const { x0, y0, x1, y1, z } = GROUND;
   parent = identity();
   draw(cubeMesh, box(x0, y0, z - 0.2, x1, y1, z), MATERIALS.ground);
-  for (const [bx0, by0, bx1, by1, h] of BLOCKS) draw(cubeMesh, box(bx0, by0, z, bx1, by1, z + h), MATERIALS.block);
+  for (const b of BLOCK_PROPS) {
+    const bob = blockBobOffset(b);
+    draw(cubeMesh, box(b.bx0, b.by0, z - 2.0, b.bx1, b.by1, z + b.h + bob), MATERIALS.block);
+  }
 }
 
 let skyTime = 0;
@@ -695,7 +964,7 @@ function drawSky2(projection, starScale = STAR_SCALE) {
   gl.uniformMatrix4fv(skyUniforms.uProjection, false, projection);
   gl.uniform3fv(skyUniforms.uFogColor, palette.fog);
   gl.uniform3fv(skyUniforms.uSkyColor, palette.sky);
-  gl.uniform3fv(skyUniforms.uGridColor, palette.grid);
+  gl.uniform3fv(skyUniforms.uGridColor, palette.grid.map(c => c * gridBeat.ceilingScale));
   gl.uniform1f(skyUniforms.uTime, skyTime);
   gl.uniform1f(skyUniforms.uStarScale, starScale);
   gl.disable(gl.DEPTH_TEST);
@@ -968,6 +1237,8 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   const insetViewport = insetBounds ? canvasViewport(insetBounds) : null;
   if (secondaryField === null || !insetViewport) secondaryCameraRect = null;
   updatePalette(dt, paletteOverride);
+  updateAttract(dt);
+  updateGridEffect(dt);
   updateTrail(simDt);
   const field = rect(table.fields[game.field]);
   cameraRect = cameraRect ? lerp(cameraRect, field, smoothFactor(0.08, dt)) : field;
@@ -1014,10 +1285,17 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   gl.useProgram(program);
   gl.uniformMatrix4fv(uniforms.uProjection, false, projection);
   gl.uniform2fv(uniforms.uScreenSize, [canvas.width, canvas.height]);
-  gl.uniform3fv(uniforms.uLightColor, LIGHTS.flatMap(l => l.color));
+  const lightScale = game.attract ? ATTRACT_LIGHT_SCALE : 1;
+  gl.uniform3fv(uniforms.uLightColor, LIGHTS.flatMap(l => l.color.map(c => c * lightScale)));
+  gl.uniform1f(uniforms.uAmbientScale, game.attract ? ATTRACT_AMBIENT_SCALE : 1);
+  gl.uniform1f(uniforms.uFloorBase, game.attract ? ATTRACT_FLOOR_DIM : 1);
+  gl.uniform4f(uniforms.uGridEffect, gridBeat.beatIndex, gridBeat.beatPhase, gridBeat.playBlend, gridBeat.energy);
   gl.uniform3fv(uniforms.uFogColor, palette.fog);
   gl.uniform3fv(uniforms.uFloorEmissive, palette.insert);
-  gl.uniform3fv(uniforms.uArrows, table.arrows.flatMap(a => [a.p[0], a.p[1], a.lit / ARROW_LIT]));
+  gl.uniform3fv(uniforms.uArrows, table.arrows.flatMap((a, i) => [
+    a.p[0], a.p[1], game.attract ? attract.arrows[i] : a.lit / ARROW_LIT,
+  ]));
+  gl.uniform4fv(uniforms.uFloorSpots, attract.spots);
   const style = floorStyle === CONFORMAL_FLOOR && conformalSky === null ? CIRCUIT_FLOOR : floorStyle;
   const floorTextures = style === CONFORMAL_FLOOR ? fieldTextures.map(() => conformalSky) : fieldTextures;
   fieldMaterials.forEach((mat, i) => { mat.texture = floorTextures[i]; });

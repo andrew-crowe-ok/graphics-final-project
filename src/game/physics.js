@@ -35,6 +35,7 @@ export const game = {
   tiltStick: [0, 0],
   difficulty: 0.5,
   state: "ready",
+  attract: true,
   charge: 0,
   charging: false,
   launch: 0,
@@ -97,6 +98,11 @@ export function resetBall() {
   game.state = "ready";
 }
 
+function clearTableLights() {
+  for (const bp of table.bumpers) bp.lit = 0;
+  for (const a of table.arrows) a.lit = 0;
+}
+
 export function teleportBall(position, field = fieldIndexForY(position[1])) {
   game.ball = createBall([...position]);
   game.activeBalls = [game.ball];
@@ -110,12 +116,15 @@ export function teleportBall(position, field = fieldIndexForY(position[1])) {
   game.charge = 0;
   game.field = field;
   game.state = "play";
+  game.attract = false;
 }
 
 export function newGame() {
   game.score = 0;
   game.balls = 3;
   game.multiballNotice = 0;
+  game.attract = true;
+  clearTableLights();
   resetBall();
 }
 
@@ -127,6 +136,7 @@ export function setPlunger(down) {
     const speed = LAUNCH_SPEED + LAUNCH_CHARGE_SPEED * game.charge;
     for (const ball of plungerBalls) ball.v = [0, speed];
     game.state = "play";
+    game.attract = false;
     game.launch = LAUNCH_FLASH;
     game.sounds.add("launch");
   }
@@ -456,7 +466,15 @@ export function stepPhysics(dt) {
     game.balls--;
     resetCombo();
     if (game.balls > 0) resetBall();
-    else game.state = "over";
+    else {
+      game.state = "over";
+      game.attract = true;
+      game.charging = false;
+      game.charge = 0;
+      game.launch = 0;
+      game.field = 0;
+      clearTableLights();
+    }
   }
 
   if (game.activeBalls.length) {
