@@ -77,6 +77,9 @@ const COMPOSITE_FRAGMENT_SHADER = shaderSources.COMPOSITE_FRAGMENT_SHADER;
 const NO_MAPPING = 0, EMISSION_MAPPING = 1, FLOOR_MAPPING = 2;
 export const CIRCUIT_FLOOR = 0;
 export const CONFORMAL_FLOOR = 1;
+export const SKY_GRID = 0;
+export const SKY_2D = 1;
+export const SKY_3D = 2;
 
 const LIGHTS = [
   { pos: [-22, 8, 22], color: [0.55, 0.65, 0.85] },
@@ -131,6 +134,9 @@ const MAX_FLOOR_SPOTS = 8;
 const CENTER_EMBLEM = [9.2, 12.0];
 const BOTTOM_DOTS = [[7.4, 1.6], [9.2, 1.6], [11.0, 1.6]];
 const FIELD_FLOORS = ["textures/neon/playfield.png", "textures/neon/field2.png", "textures/neon/field3.png"];
+const FIELD_NORMAL_MAPS = ["textures/neon/playfield_normal.png", "textures/neon/field2_normal.png",
+  "textures/neon/field3_normal.png"];
+const FLAT_NORMAL = [128, 128, 255, 255];
 const NO_CLIP = [0, 0, 0, 1];
 
 const GROUND = { x0: -100, y0: -90, x1: 120, y1: 150, z: -12, cell: 4 };
@@ -193,7 +199,7 @@ function compile(type, source) {
   return shader;
 }
 
-const ATTRIBUTES = { aPosition: 0, aNormal: 1, aTexCoord: 2 };
+const ATTRIBUTES = { aPosition: 0, aNormal: 1, aTexCoord: 2, aTangent: 3 };
 
 function createProgram(vsSource, fsSource) {
   const prog = gl.createProgram();
@@ -217,7 +223,8 @@ const uniforms = getUniforms(program, ["uModelView", "uProjection", "uShadowMatr
   "uReflectivity", "uMirror", "uShade", "uMapping", "uTexture", "uShadowMap", "uBoardOrigin", "uBoardX", "uBoardY",
   "uFloorNormal", "uFloorRects", "uFloorEmissive", "uFloorTex0", "uFloorTex1", "uFloorTex2", "uClipPlane",
   "uScreenSize", "uReflection", "uFloorRect", "uArrows", "uArrowCount", "uFloorSpots", "uSpotCount",
-  "uFloorBase", "uAmbientScale", "uGridEffect", "uView", "uEnvironment", "uFloorStyle"]);
+  "uFloorBase", "uAmbientScale", "uGridEffect", "uView", "uEnvironment", "uFloorStyle", "uNormalMap",
+  "uNormalMapping"]);
 gl.useProgram(program);
 gl.uniform1i(uniforms.uTexture, 0);
 gl.uniform1i(uniforms.uShadowMap, 1);
@@ -226,6 +233,7 @@ gl.uniform1i(uniforms.uReflection, 3);
 gl.uniform1i(uniforms.uFloorTex1, 4);
 gl.uniform1i(uniforms.uFloorTex2, 5);
 gl.uniform1i(uniforms.uEnvironment, 6);
+gl.uniform1i(uniforms.uNormalMap, 7);
 
 const shadowProgram = createProgram(SHADOW_VERTEX_SHADER, SHADOW_FRAGMENT_SHADER);
 const uLightMVP = gl.getUniformLocation(shadowProgram, "uLightMVP");
@@ -242,7 +250,7 @@ const skyProgram = createProgram(
 
 const skyUniforms = getUniforms(skyProgram, [
     "uView", "uProjection", "uFogColor",
-    "uSkyColor", "uGridColor", "uTime", "uStarScale"
+    "uSkyColor", "uGridColor", "uTime", "uStarScale", "uConformalSky", "uSkyStyle",
 ]);
 
 //Conformally transformed sky texture
@@ -385,11 +393,12 @@ function bindAttribute(name, data, size) {
   gl.enableVertexAttribArray(ATTRIBUTES[name]);
 }
 
-function createMesh({ positions, normals, texCoords, indices }) {
+function createMesh({ positions, normals, tangents, texCoords, indices }) {
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   bindAttribute("aPosition", positions, 3);
   bindAttribute("aNormal", normals, 3);
+  if (tangents) bindAttribute("aTangent", tangents, 3);
   bindAttribute("aTexCoord", texCoords, 2);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
@@ -665,16 +674,18 @@ const trailTexCoords = new Float32Array(TRAIL_LENGTH * 4);
 
 let lastVao = null;
 let lastTexture = undefined;
+let lastNormalMap = undefined;
 
 function resetDrawCache() {
   lastVao = null;
   lastTexture = undefined;
+  lastNormalMap = undefined;
 }
 
-function loadTexture(url) {
+function loadTexture(url, placeholder = [128, 128, 128, 255]) {
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]));
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(placeholder));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 
@@ -688,14 +699,17 @@ function loadTexture(url) {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     lastTexture = undefined;
+    lastNormalMap = undefined;
   };
   image.onerror = () => console.error(`Failed to load texture: ${url}`);
   image.src = url;
   return texture;
 }
 
-const fieldTextures = FIELD_FLOORS.map(loadTexture);
+const fieldTextures = FIELD_FLOORS.map(url => loadTexture(url));
 const gridTexture = loadTexture("textures/neon/grid.png");
+const fieldNormalMaps = FIELD_NORMAL_MAPS.map(url => loadTexture(url, FLAT_NORMAL));
+const gridNormalMap = loadTexture("textures/neon/grid_normal.png", FLAT_NORMAL);
 
 //skytexture
 const palette = structuredClone(PALETTES[0]);
@@ -703,7 +717,7 @@ const palette = structuredClone(PALETTES[0]);
 const MATERIALS = {
   playfield: { color: [0.04, 0.05, 0.08], ks: 0.5, shininess: 40, emissive: palette.insert },
   ground: { color: [0.02, 0.025, 0.04], ks: 0.2, shininess: 16, emissive: palette.grid, shade: 0.75, texture: gridTexture,
-            repeat: [(GROUND.x1 - GROUND.x0) / GROUND.cell, (GROUND.y1 - GROUND.y0) / GROUND.cell] },
+            normalMap: gridNormalMap, repeat: [(GROUND.x1 - GROUND.x0) / GROUND.cell, (GROUND.y1 - GROUND.y0) / GROUND.cell] },
   block: { color: [0.06, 0.075, 0.1], ks: 0.2, shininess: 16, top: palette.block, shade: 0.75 },
   cabinet: { color: [0.03, 0.035, 0.05], ks: 0.4, shininess: 40 },
   rail: { color: [0.05, 0.05, 0.06], ks: 0.4, shininess: 40, emissive: palette.rail },
@@ -919,6 +933,13 @@ function draw(mesh, model, mat, boost = 1) {
       gl.bindTexture(gl.TEXTURE_2D, mat.texture);
       lastTexture = mat.texture;
     }
+    gl.uniform1i(uniforms.uNormalMapping, mat.normalMap ? 1 : 0);
+    if (mat.normalMap && mat.normalMap !== lastNormalMap) {
+      gl.activeTexture(gl.TEXTURE7);
+      gl.bindTexture(gl.TEXTURE_2D, mat.normalMap);
+      gl.activeTexture(gl.TEXTURE0);
+      lastNormalMap = mat.normalMap;
+    }
   }
   if (mesh.vao !== lastVao) {
     gl.bindVertexArray(mesh.vao);
@@ -1116,6 +1137,13 @@ function drawSky2(projection, starScale = STAR_SCALE) {
   );
   gl.uniform1f(skyUniforms.uTime, skyTime);
   gl.uniform1f(skyUniforms.uStarScale, starScale);
+  const skyStyle = conformalSky !== null ? activeSkyStyle : SKY_GRID;
+  gl.uniform1i(skyUniforms.uSkyStyle, skyStyle);
+  if (skyStyle !== SKY_GRID) {
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, conformalSky);
+    gl.uniform1i(skyUniforms.uConformalSky, 0);
+  }
   gl.disable(gl.DEPTH_TEST);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.DEPTH_TEST);
@@ -1305,7 +1333,7 @@ function drawComposite(bloomEnabled = true) {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
-function drawSecondaryView(fieldIndex, viewport, trailOn, useConformalSky, dt, mainCamera, mainProjection) {
+function drawSecondaryView(fieldIndex, viewport, trailOn, dt, mainCamera, mainProjection) {
   const field = rect(table.fields[fieldIndex]);
   secondaryCameraRect = secondaryCameraRect
     ? lerp(secondaryCameraRect, field, smoothFactor(0.08, dt))
@@ -1334,8 +1362,7 @@ function drawSecondaryView(fieldIndex, viewport, trailOn, useConformalSky, dt, m
     setView(camera, NO_CLIP);
     gl.uniformMatrix4fv(uniforms.uProjection, false, projection);
     gl.uniform2f(uniforms.uScreenSize, viewport.width, viewport.height);
-    if (useConformalSky && conformalSky) drawSky(conformalSky);
-    else drawSky2(projection);
+    drawConfiguredSky(projection);
 
     mirrorStrength = 0;
     drawScene();
@@ -1392,11 +1419,18 @@ function drawSky(texture) {
 }
 
 let conformalSky = null;
+let activeSkyStyle = SKY_3D;
 let shadowCleared = false;
 let envFrameCount = 0;
 let lastEnvField = -1;
 let lastEnvAttract = null;
 let lastEnvPaletteIdx = -1;
+let lastEnvSkyStyle = -1;
+
+function drawConfiguredSky(projection) {
+  if (activeSkyStyle === SKY_2D) drawSky(conformalSky);
+  else drawSky2(projection);
+}
 
 export function render(dt, insets, ballCam, zoom, dev = {}) {
   if (contextLost || gl.isContextLost()) return;
@@ -1406,10 +1440,14 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   const paletteOverride = dev.palette ?? -1;
   const strength = dev.mirror ?? 0.25;
   const floorStyle = dev.floor ?? CIRCUIT_FLOOR;
+  const skyStyle = dev.sky ?? SKY_3D;
+  const conformalActive = Boolean(dev.escherParams?.enabled) && conformalSky !== null;
+  activeSkyStyle = skyStyle !== SKY_GRID && conformalActive ? skyStyle : SKY_GRID;
   const simDt = dev.simDt ?? dt;
 
   resize();
-  const secondaryField = secondaryFieldIndex();
+  const insetMode = dev.inset ?? -1;
+  const secondaryField = insetMode >= 0 ? insetMode : secondaryFieldIndex();
   dev.secondaryView?.setField(secondaryField);
   const insetBounds = secondaryField === null ? null : dev.secondaryView?.getBounds();
   const insetViewport = insetBounds ? canvasViewport(insetBounds) : null;
@@ -1505,7 +1543,10 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
 
   const style = floorStyle === CONFORMAL_FLOOR && conformalSky === null ? CIRCUIT_FLOOR : floorStyle;
   const floorTextures = style === CONFORMAL_FLOOR ? fieldTextures.map(() => conformalSky) : fieldTextures;
-  fieldMaterials.forEach((mat, i) => { mat.texture = floorTextures[i]; });
+  fieldMaterials.forEach((mat, i) => {
+    mat.texture = floorTextures[i];
+    mat.normalMap = style === CONFORMAL_FLOOR ? null : fieldNormalMaps[i];
+  });
   gl.uniform1i(uniforms.uFloorStyle, style);
   gl.activeTexture(gl.TEXTURE2);
   gl.bindTexture(gl.TEXTURE_2D, floorTextures[0]);
@@ -1526,12 +1567,14 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
     || game.field !== lastEnvField
     || game.attract !== lastEnvAttract
     || paletteIdx !== lastEnvPaletteIdx
+    || activeSkyStyle !== lastEnvSkyStyle
     || envFrameCount % envInterval === 0
   ) {
     drawEnvironment();
     lastEnvField = game.field;
     lastEnvAttract = game.attract;
     lastEnvPaletteIdx = paletteIdx;
+    lastEnvSkyStyle = activeSkyStyle;
     gl.uniformMatrix4fv(uniforms.uProjection, false, projection);
   }
   envFrameCount++;
@@ -1547,14 +1590,7 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   setView(camera, NO_CLIP);
 
-  //Render the previous frame's transformed screen as the sky.
-  if (dev.escherParams?.enabled && conformalSky) {
-    drawSky(conformalSky);
-  }
-  else{
-    drawSky2(projection);
-
-  }
+  drawConfiguredSky(projection);
 
   drawScene();
   drawWorld();
@@ -1562,7 +1598,7 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   if (secondaryField !== null && insetViewport?.width > 0 && insetViewport?.height > 0) {
     drawSecondaryView(
       secondaryField, insetViewport, trailOn,
-      Boolean(dev.escherParams?.enabled), dt, camera, projection,
+      dt, camera, projection,
     );
   }
   resolveScene();
