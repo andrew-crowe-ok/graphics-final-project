@@ -454,7 +454,7 @@ export function stepPhysics(dt) {
 
   for (let i = 0; i < SUBSTEPS; i++) {
     moveFlippers(h);
-    if (game.state === "over") continue;
+    if (game.state !== "play") continue;
     for (let b = 0; b < ballCount; b++) {
       const ball = balls[b];
       prevPos[b * 2] = ball.p[0];
@@ -479,7 +479,7 @@ export function stepPhysics(dt) {
       if (d > 1e-6) ball.rotation = multiply(rotateAxis([-dy / d, dx / d, 0], d / BALL_RADIUS), ball.rotation);
     }
   }
-  if (game.state !== "over") {
+  if (game.state === "play") {
     for (let b = 0; b < ballCount; b++) balls[b].rotation = orthonormalize(balls[b].rotation);
   }
 
@@ -522,7 +522,14 @@ export function stepPhysics(dt) {
     game.field = Math.min(...game.activeBalls.map(ball => fieldIndexForY(ball.p[1])));
   }
   if (game.state === "play" && game.activeBalls.length
-      && game.activeBalls.every(ball => ballOnPlunger(ball) && ball.v[1] <= 0)) game.state = "ready";
+      && game.activeBalls.every(ball => ball.p[0] > LANE_X && ball.p[1] <= 0.5 + BALL_RADIUS + 0.05 && Math.abs(ball.v[1]) < 0.5)) {
+    for (const ball of game.activeBalls) {
+      ball.p[1] = 0.5 + BALL_RADIUS;
+      ball.v[0] = 0;
+      ball.v[1] = 0;
+    }
+    game.state = "ready";
+  }
   const multiballTarget = nextMultiballTarget();
   if (game.state === "play" && game.activeBalls.length > 0
       && multiballTarget !== null && game.score >= multiballTarget) {
