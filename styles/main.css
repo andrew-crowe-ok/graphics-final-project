@@ -603,7 +603,7 @@
       flex: 1;
       min-height: 0;
       overflow-y: auto;
-      padding: 14px 18px;
+      padding: 14px 18px 18px;
       scrollbar-width: thin;
       scrollbar-color: rgba(var(--accent-rgb), 0.45) transparent;
     }
@@ -713,30 +713,6 @@
         0 2px 0 #7a8595,
         0 2px 4px rgba(0, 0, 0, 0.35),
         inset 0 1px 0 rgba(255, 255, 255, 0.9);
-    }
-
-    .help-footer {
-      flex-shrink: 0;
-      display: flex;
-      justify-content: flex-end;
-      padding: 11px 18px 14px;
-      border-top: 1px solid var(--border-subtle);
-      background: var(--header-bg);
-    }
-
-    #help .help-resume {
-      padding: 8px 22px;
-      font: 700 13px system-ui, sans-serif;
-      color: var(--ink-dark);
-      text-shadow: none;
-      background: var(--accent);
-      border-color: var(--accent);
-      box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.45);
-    }
-
-    #help .help-resume:hover {
-      background: var(--accent-soft);
-      border-color: var(--accent-soft);
     }
 
     body.touch #help .keys,
