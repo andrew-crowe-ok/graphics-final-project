@@ -1,187 +1,45 @@
-const VERTEX_SHADER = `#version 300 es
-in vec3 aPosition;
-in vec3 aNormal;
-in vec2 aTexCoord;
+import {
+  frustum, identity, lookAt, multiply, ortho, perspective, rotateX, rotateY, rotateZ,
+  scale, transformDirection, transformPoint, translate,
+} from "../math/mat4.js";
+import {
+  createCube, createCylinder, createFlipper, createSphere, createTorus,
+} from "../geometry/meshes.js";
+import { game } from "../game/physics.js";
+import {
+  ARROW_LIT, BALL_RADIUS, GATE_HALF, LAUNCH_FLASH, LANE_X, fieldIndexForY, table,
+} from "../game/table.js";
+import { createEscherPass } from "./passes/escher.js";
 
-uniform mat4 uModelView;
-uniform mat4 uProjection;
-uniform mat4 uShadowMatrix;
-uniform vec2 uTexRepeat;
+const SHADER_FILES = {
+  VERTEX_SHADER: "scene.vert.glsl",
+  FRAGMENT_SHADER: "scene.frag.glsl",
+  ESCHER_VERTEX_SHADER: "escher.vert.glsl",
+  ESCHER_FRAGMENT_SHADER: "escher.frag.glsl",
+  SHADOW_VERTEX_SHADER: "shadow.vert.glsl",
+  SHADOW_FRAGMENT_SHADER: "shadow.frag.glsl",
+  TRAIL_VERTEX_SHADER: "trail.vert.glsl",
+  TRAIL_FRAGMENT_SHADER: "trail.frag.glsl",
+  SKY_VERTEX_SHADER: "sky.vert.glsl",
+  SKY_FRAGMENT_SHADER2: "sky.frag.glsl",
+  POST_VERTEX_SHADER: "fullscreen.vert.glsl",
+  SKY_FRAGMENT_SHADER: "sky-texture.frag.glsl",
+  BLUR_FRAGMENT_SHADER: "blur.frag.glsl",
+  COMPOSITE_FRAGMENT_SHADER: "composite.frag.glsl",
+};
 
-out vec3 vPosition;
-out vec3 vNormal;
-out vec2 vTexCoord;
-out vec3 vShadowCoord;
+const shaderSources = Object.fromEntries(await Promise.all(
+  Object.entries(SHADER_FILES).map(async ([name, path]) => {
+    const url = new URL(`./shaders/${path}`, import.meta.url);
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Failed to load shader ${url}: ${response.status}`);
+    return [name, await response.text()];
+  }),
+));
 
-void main() {
-  vec4 p = uModelView * vec4(aPosition, 1.0);
-  vPosition = p.xyz;
-  vNormal = transpose(inverse(mat3(uModelView))) * aNormal;
-  vTexCoord = aTexCoord * uTexRepeat;
-  vShadowCoord = (uShadowMatrix * vec4(aPosition, 1.0)).xyz;
-  gl_Position = uProjection * p;
-}
-`;
+const VERTEX_SHADER = shaderSources.VERTEX_SHADER;
 
-const FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-
-const int NO_MAPPING = 0, EMISSION_MAPPING = 1, FLOOR_MAPPING = 2;
-const int CIRCUIT_FLOOR = 0, CONFORMAL_FLOOR = 1, PLAIN_FLOOR = 2;
-const int MAX_ARROWS = 32;
-const float ARROW_FLASH = 8.0, ARROW_HALO = 0.6;
-const float CONFORMAL_GAIN = 0.8, PLAIN_GRAY = 128.0 / 255.0;
-const float Ka = 1.6;
-const float Kd = 0.6;
-const float FOG_START = 22.0, FOG_DENSITY = 0.02;
-
-in vec3 vPosition;
-in vec3 vNormal;
-in vec2 vTexCoord;
-in vec3 vShadowCoord;
-
-uniform vec3 uLightDir[2];
-uniform vec3 uLightColor[2];
-uniform vec3 uUp;
-uniform vec3 uFogColor;
-uniform vec3 uBoardOrigin;
-uniform vec3 uBoardX;
-uniform vec3 uBoardY;
-uniform vec3 uFloorNormal;
-uniform vec4 uFloorRects[3];
-uniform vec4 uClipPlane;
-uniform vec2 uScreenSize;
-uniform vec3 uFloorEmissive;
-uniform vec4 uFloorRect;
-uniform vec3 uArrows[MAX_ARROWS];
-uniform mat3 uView;
-
-uniform vec3 uColor;
-uniform vec3 uEmissive;
-uniform vec3 uTopEmissive;
-uniform float uKs;
-uniform float uShininess;
-uniform float uReflectivity;
-uniform float uMirror;
-uniform float uShade;
-
-uniform sampler2D uTexture;
-uniform sampler2D uFloorTex0;
-uniform sampler2D uFloorTex1;
-uniform sampler2D uFloorTex2;
-uniform sampler2D uReflection;
-uniform samplerCube uEnvironment;
-uniform highp sampler2DShadow uShadowMap;
-uniform int uMapping;
-uniform int uFloorStyle;
-
-out vec4 fragColor;
-
-vec3 calculateLight(int i, vec3 N, vec3 V, vec3 color) {
-  vec3 L = normalize(uLightDir[i]);
-  vec3 H = normalize(L + V);
-  float diff = max(dot(N, L), 0.0);
-  float spec = diff > 0.0 ? pow(max(dot(N, H), 0.0), uShininess) : 0.0;
-  return uLightColor[i] * (Kd * diff * color + uKs * spec);
-}
-
-float schlick(float F0, vec3 N, vec3 V) {
-  return F0 + (1.0 - F0) * pow(1.0 - max(dot(N, V), 0.0), 5.0);
-}
-
-float arrowGlowAt(vec2 p) {
-  float glow = 0.0;
-  for (int i = 0; i < MAX_ARROWS; i++)
-    glow += uArrows[i].z * (1.0 - smoothstep(0.8, 1.0, distance(p, uArrows[i].xy)));
-  return glow;
-}
-
-vec2 floorUv(vec2 uv, vec4 rect) {
-  if (uFloorStyle == CIRCUIT_FLOOR) return uv;
-  vec2 size = rect.zw - rect.xy;
-  return 0.5 + (uv - 0.5) * vec2(size.x / size.y * uScreenSize.y / uScreenSize.x, 1.0);
-}
-
-vec3 floorEmission(vec3 texel) {
-  if (uFloorStyle == CONFORMAL_FLOOR) return CONFORMAL_GAIN * texel;
-  if (uFloorStyle == PLAIN_FLOOR) return uFloorEmissive * PLAIN_GRAY;
-  return uFloorEmissive * texel;
-}
-
-vec3 sampleField(int idx, vec2 uv, vec2 p, float lod) {
-  vec3 texel = idx == 0 ? textureLod(uFloorTex0, uv, lod).rgb
-             : idx == 1 ? textureLod(uFloorTex1, uv, lod).rgb
-                        : textureLod(uFloorTex2, uv, lod).rgb;
-  vec3 emission = floorEmission(texel);
-  float glow = arrowGlowAt(p);
-  return emission * (1.0 + ARROW_FLASH * glow) + ARROW_HALO * glow * uFloorEmissive;
-}
-
-vec3 playfield(vec3 R) {
-  vec3 n = uFloorNormal;
-  float denom = dot(R, n);
-  if (denom >= -1e-4) return vec3(0.01);
-  float t = dot(uBoardOrigin - vPosition, n) / denom;
-  if (t <= 0.0) return vec3(0.01);
-  vec3 h = vPosition + t * R - uBoardOrigin;
-  vec2 p = vec2(dot(h, uBoardX), dot(h, uBoardY));
-  float lod = log2(1.0 + t * 0.2);
-  float rd = FOG_DENSITY * max(t - FOG_START * 0.5, 0.0);
-  float atten = exp(-rd * rd);
-  for (int i = 0; i < 3; i++) {
-    vec4 r = uFloorRects[i];
-    if (all(greaterThanEqual(p, r.xy)) && all(lessThanEqual(p, r.zw))) {
-      vec2 uv = (p - r.xy) / (r.zw - r.xy);
-      return mix(uFogColor, sampleField(i, floorUv(uv, r), p, lod), atten);
-    }
-  }
-  return vec3(0.01);
-}
-
-vec3 environment(vec3 R) {
-  float h = dot(R, uFloorNormal);
-  vec3 scene = texture(uEnvironment, transpose(uView) * R).rgb;
-  if (h > 0.0) return scene;
-  return mix(scene, playfield(R), smoothstep(0.0, 0.25, -h));
-}
-
-vec3 reflection(vec2 uv) {
-  vec2 h = 1.0 / vec2(textureSize(uReflection, 0));
-  return 0.25 * (texture(uReflection, uv + h).rgb + texture(uReflection, uv - h).rgb
-               + texture(uReflection, uv + vec2(h.x, -h.y)).rgb + texture(uReflection, uv - vec2(h.x, -h.y)).rgb);
-}
-
-void main() {
-  if (dot(uClipPlane, vec4(vPosition, 1.0)) < 0.0) discard;
-  vec3 N = normalize(vNormal);
-  vec3 V = normalize(-vPosition);
-  float depthTest = texture(uShadowMap, vShadowCoord);
-  bool inShadowMap = all(greaterThan(vShadowCoord, vec3(0.0))) && all(lessThan(vShadowCoord, vec3(1.0)));
-  float shadow = inShadowMap ? smoothstep(0.3, 0.7, depthTest) : 1.0;
-
-  vec3 result = Ka * uFogColor * uColor;
-  result += shadow * calculateLight(0, N, V, uColor);
-  result += calculateLight(1, N, V, uColor);
-
-  if (uReflectivity > 0.0)
-    result += schlick(uReflectivity, N, V) * environment(reflect(-V, N));
-
-  vec2 uv = uMapping == FLOOR_MAPPING ? floorUv(vTexCoord, uFloorRect) : vTexCoord;
-  vec3 texel = texture(uTexture, uv).rgb;
-  vec3 emission = uMapping == NO_MAPPING ? uEmissive : uEmissive * texel;
-  if (uMapping == FLOOR_MAPPING) {
-    emission = floorEmission(texel);
-    float glow = arrowGlowAt(mix(uFloorRect.xy, uFloorRect.zw, vTexCoord));
-    emission = emission * (1.0 + ARROW_FLASH * glow) + ARROW_HALO * glow * uEmissive;
-  }
-  result += emission + uTopEmissive * smoothstep(0.7, 0.9, dot(N, uUp));
-
-  result *= mix(1.0 - uShade, 1.0, shadow);
-  float d = FOG_DENSITY * max(length(vPosition) - FOG_START, 0.0);
-  vec3 mirror = uMirror > 0.0 ? schlick(uMirror, N, V) * reflection(gl_FragCoord.xy / uScreenSize) : vec3(0.0);
-  fragColor = vec4(mix(uFogColor, result, exp(-d * d)) + mirror, 1.0);
-}
-`;
+const FRAGMENT_SHADER = shaderSources.FRAGMENT_SHADER;
 
 
 //now runs on gpu becasue the js version was too slow - 
@@ -192,636 +50,33 @@ void main() {
 
 //Fullscreen triangle, generated without a vertex buffer.
 //Extends triangle past screenspace to cover whole viewport
-const ESCHER_VERTEX_SHADER = `#version 300 es
-
-void main() {
-    vec2 p = vec2(
-        (gl_VertexID << 1) & 2,
-        gl_VertexID & 2
-    );
-
-    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-}
-`;
-
-const ESCHER_FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-
-uniform sampler2D uScene;
-uniform vec2 uResolution;
-uniform vec2 uPivot;
-
-uniform float uAngle;
-uniform float uArms;
-uniform float uStrength;
-uniform float uRepeat;
-uniform float uFrameScale;
-
-out vec4 fragColor;
-
-// -----------------------------
-// Complex number operations
-// -----------------------------
-
-vec2 logZ(vec2 z) {
-    return vec2(
-        log(max(length(z), 1e-8)),
-        atan(z.y, z.x)
-    );
-}
-
-vec2 expZ(vec2 z) {
-    return exp(z.x) * vec2(cos(z.y), sin(z.y));
-}
-
-vec2 rotateZ(vec2 z, float angle) {
-    float c = cos(angle);
-    float s = sin(angle);
-
-    return vec2(
-        c*z.x - s*z.y,
-        s*z.x + c*z.y
-    );
-}
-
-//Log(z) transform from 3bluonebrown video
-vec2 mapZ(vec2 z) {
-    float R = 0.7;
-
-    //Map into logarithmic coordinates.
-    vec2 w = logZ(z / R);
-
-    //Rotate and scale in log space.
-    vec2 mapped = rotateZ(w, -uAngle) * uArms;
-
-    //Interpolate between original and mapped.
-    w = mix(w, mapped, clamp(uStrength, 0.0, 1.0));
-
-    //Radial repetition for recursive copies.
-    if (uRepeat > 1.0) {
-        float period = log(uRepeat);
-        w.x = -mod(-w.x, period);
-    }
-
-    //Return to the complex plane.
-    return R * expZ(w);
-}
-
-void main() {
-    //Screen coordinates -> complex plane.
-    //Dividing by height preserves aspect ratio.
-    vec2 z = (gl_FragCoord.xy - uPivot * uResolution)
-             / uResolution.y;
-
-    //Apply the mathematical transformation.
-    vec2 t = mapZ(z);
-
-    //Complex plane -> texture coordinates.
-    vec2 uv = uPivot + uFrameScale * vec2(
-        t.x * uResolution.y / uResolution.x,
-        t.y
-    );
-
-    fragColor = texture(uScene, uv);
-}
-`;
-
-
 // ============================================================
 // 2. WEBGL RESOURCE SETUP
 // ============================================================
 
-let escher = null;
+const SHADOW_VERTEX_SHADER = shaderSources.SHADOW_VERTEX_SHADER;
 
-//Compile an individual shader.
-function compileEscherShader(type, source) {
-    const shader = gl.createShader(type);
+const SHADOW_FRAGMENT_SHADER = shaderSources.SHADOW_FRAGMENT_SHADER;
 
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
+const TRAIL_VERTEX_SHADER = shaderSources.TRAIL_VERTEX_SHADER;
 
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        const error = gl.getShaderInfoLog(shader);
-        gl.deleteShader(shader);
-        throw new Error(error);
-    }
+const TRAIL_FRAGMENT_SHADER = shaderSources.TRAIL_FRAGMENT_SHADER;
 
-    return shader;
-}
+const SKY_VERTEX_SHADER = shaderSources.SKY_VERTEX_SHADER;
 
-//Create a regular reusable 2D WebGL texture.
-function createEscherTexture() {
-    const tex = gl.createTexture();
+const SKY_FRAGMENT_SHADER2 = shaderSources.SKY_FRAGMENT_SHADER2;
 
-    gl.bindTexture(gl.TEXTURE_2D, tex);
+const POST_VERTEX_SHADER = shaderSources.POST_VERTEX_SHADER;
 
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+const SKY_FRAGMENT_SHADER = shaderSources.SKY_FRAGMENT_SHADER;
 
-    //CLAMP_TO_EDGE keeps sampling within the image boundaries.
-    //The texture() call therefore needs no explicit UV clamp.
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+const BLUR_FRAGMENT_SHADER = shaderSources.BLUR_FRAGMENT_SHADER;
 
-    return tex;
-}
-
-//Called only once.
-function initEscherGPU() {
-    //Create shader program.
-    const vs = compileEscherShader(
-        gl.VERTEX_SHADER, ESCHER_VERTEX_SHADER
-    );
-
-    const fs = compileEscherShader(
-        gl.FRAGMENT_SHADER, ESCHER_FRAGMENT_SHADER
-    );
-
-    const program = gl.createProgram();
-
-    gl.attachShader(program, vs);
-    gl.attachShader(program, fs);
-    gl.linkProgram(program);
-
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        throw new Error(gl.getProgramInfoLog(program));
-    }
-
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
-
-    //Cache uniform locations so they are not queried every frame.
-    const uniforms = {};
-    const names = [
-        "uScene", "uResolution", "uPivot",
-        "uAngle", "uArms", "uStrength",
-        "uRepeat", "uFrameScale"
-    ];
-
-    for (const name of names) {
-        uniforms[name] = gl.getUniformLocation(program, name);
-    }
-
-    //Source is the unmodified scene.
-    //Output holds the transformed scene.
-    const source = createEscherTexture();
-    const output = createEscherTexture();
-
-    /*
-     * WebGL documentation: framebufferTexture2D()
-     *
-     * Attaches a texture to a framebuffer. Drawing to that
-     * framebuffer writes pixels into the attached texture.
-     *
-     * https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/framebufferTexture2D
-     */
-    const fbo = gl.createFramebuffer();
-
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fbo);
-
-    gl.framebufferTexture2D(
-        gl.DRAW_FRAMEBUFFER,
-        gl.COLOR_ATTACHMENT0,
-        gl.TEXTURE_2D,
-        output,
-        0
-    );
-
-    /*
-     * WebGL documentation: bindVertexArray()
-     *
-     * VAOs store vertex-array configuration. This shader uses
-     * gl_VertexID instead of vertex attributes, so an empty
-     * VAO is sufficient.
-     *
-     * https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/bindVertexArray
-     */
-    const vao = gl.createVertexArray();
-
-    return {
-        program,
-        uniforms,
-        source,
-        output,
-        fbo,
-        vao,
-        width: 0,
-        height: 0
-    };
-}
-
-
-// ============================================================
-// 3. APPLY TRANSFORMATION
-// ============================================================
-
-function applyEscherGPU({
-    angle = 0.10,
-    arms = 4.0,
-    strength = 0.75,
-    repeat = 5.0,
-    frameScale = 0.52,
-    pivot = [0.5, 0.5],
-    show = true
-} = {}) {
-
-    const w = gl.drawingBufferWidth;
-    const h = gl.drawingBufferHeight;
-
-    //Save the state needed to avoid interfering with
-    //the rest of the game's WebGL rendering.
-    const previous = {
-        read: gl.getParameter(gl.READ_FRAMEBUFFER_BINDING),
-        draw: gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING),
-        viewport: gl.getParameter(gl.VIEWPORT),
-        program: gl.getParameter(gl.CURRENT_PROGRAM),
-        vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING),
-        activeTexture: gl.getParameter(gl.ACTIVE_TEXTURE),
-        colorMask: gl.getParameter(gl.COLOR_WRITEMASK)
-    };
-
-    const flags = [
-        gl.DEPTH_TEST,
-        gl.BLEND,
-        gl.SCISSOR_TEST,
-        gl.CULL_FACE,
-        gl.STENCIL_TEST,
-        gl.RASTERIZER_DISCARD
-    ];
-
-    const enabled = flags.map(flag => gl.isEnabled(flag));
-
-    gl.activeTexture(gl.TEXTURE0);
-    const oldTexture = gl.getParameter(gl.TEXTURE_BINDING_2D);
-
-    try {
-        if (!escher) {
-            escher = initEscherGPU();
-        }
-
-        const e = escher;
-
-        // ----------------------------------------
-        // Resize textures if canvas size changed.
-        // ----------------------------------------
-
-        if (w !== e.width || h !== e.height) {
-            e.width = w;
-            e.height = h;
-
-            /*
-             * texImage2D() allocates texture image storage.
-             *
-             * Passing null for pixel data allocates the image
-             * without uploading any pixels from the CPU.
-             *
-             * RGBA8 is a sized internal format in WebGL2.
-             *
-             * https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/texImage2D
-             */
-            for (const tex of [e.source, e.output]) {
-                gl.bindTexture(gl.TEXTURE_2D, tex);
-
-                gl.texImage2D(
-                    gl.TEXTURE_2D,
-                    0,
-                    gl.RGBA8,
-                    w, h,
-                    0,
-                    gl.RGBA,
-                    gl.UNSIGNED_BYTE,
-                    null
-                );
-            }
-
-            /*
-             * checkFramebufferStatus() reports whether a
-             * framebuffer has complete, usable attachments.
-             *
-             * Check after allocating/resizing the output
-             * texture because the FBO refers to that texture.
-             *
-             * https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/checkFramebufferStatus
-             */
-            gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, e.fbo);
-
-            if (gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER)
-                    !== gl.FRAMEBUFFER_COMPLETE) {
-                throw new Error("Escher framebuffer is incomplete");
-            }
-        }
-
-        // ----------------------------------------
-        // Copy screen -> source texture.
-        // ----------------------------------------
-
-
-        //Use a supplied texture, or capture the canvas.
-        let source = null;
-
-        if (!source) {
-            /*
-            * copyTexSubImage2D() copies pixels from the
-            * current READ_FRAMEBUFFER into an existing texture.
-            *
-            * https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/copyTexSubImage2D
-            */
-            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-            gl.bindTexture(gl.TEXTURE_2D, e.source);
-
-            gl.copyTexSubImage2D(
-                gl.TEXTURE_2D,
-                0,
-                0, 0,
-                0, 0,
-                w, h
-            );
-
-            source = e.source;
-        }
-
-        // Prevent reading and writing the same texture.
-        if (source === e.output) {
-            throw new Error("Cannot use Escher output as its own input");
-        }
-
-        // ----------------------------------------
-        // Render source -> output texture.
-        // ----------------------------------------
-
-        /*
-         * In WebGL2, READ_FRAMEBUFFER and DRAW_FRAMEBUFFER
-         * can be bound independently.
-         *
-         * Binding the FBO as DRAW_FRAMEBUFFER sends fragment
-         * shader output into its attached output texture.
-         *
-         * https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/bindFramebuffer
-         */
-        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, e.fbo);
-
-        gl.viewport(0, 0, w, h);
-
-        //Fullscreen post-processing shouldn't be affected
-        //by depth, blending, clipping, or stencil state.
-        flags.forEach(flag => gl.disable(flag));
-        gl.colorMask(true, true, true, true);
-
-        gl.useProgram(e.program);
-        gl.bindVertexArray(e.vao);
-
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, source);
-
-        //Set shader parameters.
-        const u = e.uniforms;
-
-        gl.uniform1i(u.uScene, 0);
-        gl.uniform2f(u.uResolution, w, h);
-        gl.uniform2f(u.uPivot, pivot[0], pivot[1]);
-
-        gl.uniform1f(u.uAngle, angle);
-        gl.uniform1f(u.uArms, arms);
-        gl.uniform1f(u.uStrength, strength);
-        gl.uniform1f(u.uRepeat, repeat);
-        gl.uniform1f(u.uFrameScale, frameScale);
-
-        // Draw a fullscreen triangle.
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-        // ----------------------------------------
-        // Optionally display the result.
-        // ----------------------------------------
-
-        if (show) {
-            /*
-             * blitFramebuffer() transfers a rectangular block
-             * of pixels from the read framebuffer to the draw
-             * framebuffer.
-             *
-             * Here:
-             *   READ = transformed texture's framebuffer
-             *   DRAW = default canvas framebuffer
-             *
-             * This displays the texture without another shader.
-             *
-             * https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/blitFramebuffer
-             */
-            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, e.fbo);
-            gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-
-            gl.blitFramebuffer(
-                0, 0, w, h,
-                0, 0, w, h,
-                gl.COLOR_BUFFER_BIT,
-                gl.NEAREST
-            );
-        }
-
-        return e.output;
-
-    } finally {
-        //Restore previous bindings and rendering state.
-        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, previous.read);
-        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, previous.draw);
-
-        gl.viewport(...previous.viewport);
-        gl.useProgram(previous.program);
-        gl.bindVertexArray(previous.vao);
-        gl.colorMask(...previous.colorMask);
-
-        flags.forEach((flag, i) => {
-            if (enabled[i]) gl.enable(flag);
-            else gl.disable(flag);
-        });
-
-        gl.bindTexture(gl.TEXTURE_2D, oldTexture);
-        gl.activeTexture(previous.activeTexture);
-    }
-}
-
-const SHADOW_VERTEX_SHADER = `#version 300 es
-in vec3 aPosition;
-uniform mat4 uLightMVP;
-
-void main() {
-  gl_Position = uLightMVP * vec4(aPosition, 1.0);
-}
-`;
-
-const SHADOW_FRAGMENT_SHADER = `#version 300 es
-precision mediump float;
-void main() {}
-`;
-
-const TRAIL_VERTEX_SHADER = `#version 300 es
-in vec3 aPosition;
-in vec2 aTexCoord;
-
-uniform mat4 uModelView;
-uniform mat4 uProjection;
-
-out vec2 vTexCoord;
-
-void main() {
-  vTexCoord = aTexCoord;
-  gl_Position = uProjection * uModelView * vec4(aPosition, 1.0);
-}
-`;
-
-const TRAIL_FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-
-in vec2 vTexCoord;
-
-uniform vec3 uColor;
-
-out vec4 fragColor;
-
-void main() {
-  float fade = 1.0 - vTexCoord.x;
-  float core = 1.0 - vTexCoord.y * vTexCoord.y;
-  fragColor = vec4(uColor * core * fade * fade, 1.0);
-}
-`;
-
-const SKY_VERTEX_SHADER = `#version 300 es
-const vec2 corners[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
-
-uniform mat4 uView;
-uniform mat4 uProjection;
-
-out vec3 vDirection;
-out vec3 vOrigin;
-
-void main() {
-  vec2 p = corners[gl_VertexID];
-  vec4 eye = inverse(uProjection) * vec4(p, 1.0, 1.0);
-  vDirection = transpose(mat3(uView)) * (eye.xyz / eye.w);
-  vOrigin = -transpose(mat3(uView)) * uView[3].xyz;
-  gl_Position = vec4(p, 1.0, 1.0);
-}
-`;
-
-const SKY_FRAGMENT_SHADER2 = `#version 300 es
-precision highp float;
-
-const float STAR_BRIGHTNESS = 4.0;
-const float CEILING_HEIGHT = 12.0, CEILING_CELL = 4.0, CEILING_GLOW = 0.6, HORIZON_GLOW = 1.5;
-
-in vec3 vDirection;
-in vec3 vOrigin;
-
-uniform vec3 uFogColor;
-uniform vec3 uSkyColor;
-uniform vec3 uGridColor;
-uniform float uTime;
-uniform float uStarScale;
-
-out vec4 fragColor;
-
-float ceiling(vec3 d) {
-  float t = (CEILING_HEIGHT - vOrigin.z) / max(d.z, 0.001);
-  vec2 p = (vOrigin.xy + d.xy * t) / CEILING_CELL;
-  vec2 a = abs(fract(p + 0.5) - 0.5) / fwidth(p);
-  return (1.0 - min(min(a.x, a.y), 1.0)) * smoothstep(0.0, 0.25, d.z) * smoothstep(0.0, 4.0, CEILING_HEIGHT - vOrigin.z);
-}
-
-float stars(vec3 d) {
-  vec3 p = d * uStarScale;
-  vec3 cell = floor(p);
-  float h = fract(sin(dot(cell, vec3(127.1, 311.7, 74.7))) * 43758.5453);
-  float r = length(p - cell - 0.5);
-  float twinkle = 0.7 + 0.3 * sin(uTime * 3.0 + h * 100.0);
-  return step(0.985, h) * smoothstep(0.0, 0.3, d.z) * smoothstep(0.3, 0.0, r) * twinkle;
-}
-
-void main() {
-  vec3 d = normalize(vDirection);
-  vec3 color = mix(uFogColor, uSkyColor, smoothstep(0.0, 0.5, d.z));
-  color += HORIZON_GLOW * uFogColor * exp(-8.0 * abs(d.z));
-  color += CEILING_GLOW * uGridColor * ceiling(d);
-  fragColor = vec4(color + STAR_BRIGHTNESS * vec3(stars(d)), 1.0);
-}
-`;
-
-const POST_VERTEX_SHADER = `#version 300 es
-const vec2 corners[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
-out vec2 vUv;
-
-void main() {
-  vec2 p = corners[gl_VertexID];
-  vUv = p * 0.5 + 0.5;
-  gl_Position = vec4(p, 0.0, 1.0);
-}
-`;
-
-const SKY_FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-
-in vec2 vUv;
-uniform sampler2D uSky;
-
-out vec4 fragColor;
-
-void main() {
-    fragColor = texture(uSky, vUv);
-}
-`;
-
-const BLUR_FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-
-// Precomputed weights for a 9-sample Gaussian blur
-
-const float WEIGHTS[5] = float[5](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216); 
-in vec2 vUv;
-
-uniform sampler2D uImage;
-uniform vec2 uStep;
-uniform float uThreshold;
-
-out vec4 fragColor;
-
-vec3 bright(vec2 uv) {
-  return max(texture(uImage, uv).rgb - uThreshold, 0.0);
-}
-
-void main() {
-  vec3 sum = WEIGHTS[0] * bright(vUv);
-  for (int i = 1; i < 5; i++)
-    sum += WEIGHTS[i] * (bright(vUv + float(i) * uStep) + bright(vUv - float(i) * uStep));
-  fragColor = vec4(sum, 1.0);
-}
-`;
-
-const COMPOSITE_FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-
-const float EXPOSURE = 1.4;
-
-in vec2 vUv;
-
-uniform sampler2D uScene;
-uniform sampler2D uBloom0;
-uniform sampler2D uBloom1;
-uniform sampler2D uBloom2;
-uniform sampler2D uBloom3;
-uniform float uBloomStrength;
-
-out vec4 fragColor;
-
-void main() {
-  vec3 bloom = texture(uBloom0, vUv).rgb + texture(uBloom1, vUv).rgb
-             + texture(uBloom2, vUv).rgb + texture(uBloom3, vUv).rgb;
-  vec3 hdr = EXPOSURE * (texture(uScene, vUv).rgb + uBloomStrength * bloom);
-  vec2 c = vUv - 0.5;
-  fragColor = vec4(hdr / (1.0 + hdr) * (1.0 - 0.6 * dot(c, c)), 1.0);
-}
-`;
+const COMPOSITE_FRAGMENT_SHADER = shaderSources.COMPOSITE_FRAGMENT_SHADER;
 
 const NO_MAPPING = 0, EMISSION_MAPPING = 1, FLOOR_MAPPING = 2;
-const CIRCUIT_FLOOR = 0, CONFORMAL_FLOOR = 1, PLAIN_FLOOR = 2;
+export const CIRCUIT_FLOOR = 0;
+const CONFORMAL_FLOOR = 1;
 
 const LIGHTS = [
   { pos: [-22, 8, 22], color: [0.55, 0.65, 0.85] },
@@ -848,7 +103,7 @@ const CUBE_FACES = [
   { dir: [0, 0, 1], up: [0, -1, 0] },
 ];
 const BLOOM_LEVELS = 4, BLOOM_THRESHOLD = 1.0;
-const TRAIL_LENGTH = 40, TRAIL_WIDTH = 0.4, TRAIL_HEIGHT = 0.25;
+const TRAIL_LENGTH = 40, TRAIL_WIDTH = 0.4;
 
 const CABINET = {
   rim: 1.2,
@@ -881,6 +136,11 @@ const canvas = document.getElementById("glcanvas");
 const gl = canvas.getContext("webgl2", { powerPreference: "high-performance" });
 if (!gl) throw new Error("WebGL 2 is not supported");
 if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("EXT_color_buffer_float is not supported");
+const applyEscherGPU = createEscherPass(
+  gl,
+  shaderSources.ESCHER_VERTEX_SHADER,
+  shaderSources.ESCHER_FRAGMENT_SHADER,
+);
 
 function compile(type, source) {
   const shader = gl.createShader(type);
@@ -1114,7 +374,6 @@ const trailTexCoordBuffer = createTrailBuffer("aTexCoord", 2);
 gl.bindVertexArray(null);
 const trailPositions = new Float32Array(TRAIL_LENGTH * 6);
 const trailTexCoords = new Float32Array(TRAIL_LENGTH * 4);
-const trail = [];
 
 function loadTexture(url) {
   const texture = gl.createTexture();
@@ -1137,8 +396,6 @@ const fieldTextures = FIELD_FLOORS.map(loadTexture);
 const gridTexture = loadTexture("textures/neon/grid.png");
 
 //skytexture
-const skyTexture = loadTexture("textures/neon/sky.png");
-
 const palette = structuredClone(PALETTES[0]);
 
 const MATERIALS = {
@@ -1188,43 +445,91 @@ function fitCorners([x0, y0, x1, y1]) {
   return corners;
 }
 
-function fitProjection(view, W, H, insets, corners, zoom) {
+function focusBall() {
+  const onField = game.activeBalls.filter(ball => fieldIndexForY(ball.p[1]) === game.field);
+  const pool = onField.length ? onField : game.activeBalls;
+  if (!pool.length) return game.ball;
+  return pool.reduce((lowest, ball) => (ball.p[1] < lowest.p[1] ? ball : lowest), pool[0]);
+}
+
+function fitProjection(view, W, H, insets, corners, zoom, aspectRatio, focusPoint = null) {
   let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
   for (const c of corners) {
     const [x, y, z] = transformPoint(view, c);
-    xmin = Math.min(xmin, x / -z); xmax = Math.max(xmax, x / -z);
-    ymin = Math.min(ymin, y / -z); ymax = Math.max(ymax, y / -z);
+    const depth = Math.max(0.1, -z);
+    xmin = Math.min(xmin, x / depth); xmax = Math.max(xmax, x / depth);
+    ymin = Math.min(ymin, y / depth); ymax = Math.max(ymax, y / depth);
   }
-  const margin = 1.04, usable = H - insets.top - insets.bottom;
-  const fit = Math.max((xmax - xmin) * margin / W, (ymax - ymin) * margin / usable);
+  const projectionWidth = aspectRatio === undefined ? W : H * aspectRatio;
+  const margin = 1.04, usable = Math.max(H * 0.25, H - insets.top - insets.bottom);
+  const fit = Math.max((xmax - xmin) * margin / projectionWidth, (ymax - ymin) * margin / usable);
   const s = fit / zoom, slack = Math.max(0, fit - s);
   const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;
-  const [bx, by, bz] = transformPoint(multiply(view, board), [game.ball.p[0], game.ball.p[1], BALL_RADIUS]);
-  const fx = clamp(bx / -bz, cx - slack * W / 2, cx + slack * W / 2);
-  const fy = clamp(by / -bz, cy - slack * usable / 2, cy + slack * usable / 2);
+  let fx = cx, fy = cy;
+  if (focusPoint && slack > 0) {
+    const [bx, by, bz] = transformPoint(multiply(view, board), [focusPoint[0], focusPoint[1], BALL_RADIUS]);
+    if (bz < -0.1) {
+      fx = clamp(bx / -bz, cx - slack * projectionWidth / 2, cx + slack * projectionWidth / 2);
+      fy = clamp(by / -bz, cy - slack * usable / 2, cy + slack * usable / 2);
+    }
+  }
   const bottom = fy - s * (insets.bottom + usable / 2);
-  return frustum(fx - s * W / 2, fx + s * W / 2, bottom, bottom + s * H, 1, 200);
+  return frustum(fx - s * projectionWidth / 2, fx + s * projectionWidth / 2, bottom, bottom + s * H, 1, 200);
 }
 
-let chaseEye = null, chaseTarget = null, cameraRect = null;
+function secondaryFieldIndex() {
+  const otherFields = [...new Set(game.activeBalls.map(ball => fieldIndexForY(ball.p[1])))]
+    .filter(index => index !== game.field);
+  return otherFields.length ? Math.max(...otherFields) : null;
+}
+
+function canvasViewport(bounds) {
+  const canvasBounds = canvas.getBoundingClientRect();
+  if (!(canvasBounds.width > 0 && canvasBounds.height > 0 && bounds.width > 0 && bounds.height > 0)) return null;
+  const scaleX = canvas.width / canvasBounds.width;
+  const scaleY = canvas.height / canvasBounds.height;
+  const x0 = clamp(Math.floor((bounds.left - canvasBounds.left) * scaleX), 0, canvas.width);
+  const x1 = clamp(Math.ceil((bounds.right - canvasBounds.left) * scaleX), 0, canvas.width);
+  const top = clamp(Math.floor((bounds.top - canvasBounds.top) * scaleY), 0, canvas.height);
+  const bottom = clamp(Math.ceil((bounds.bottom - canvasBounds.top) * scaleY), 0, canvas.height);
+  return {
+    x: x0, y: canvas.height - bottom, width: x1 - x0, height: bottom - top,
+    aspectRatio: bounds.width / bounds.height,
+  };
+}
+
+let cameraRect = null;
+let secondaryCameraRect = null;
+let cameraFocus = null;
+let chaseEye = null, chaseTarget = null;
 let orbitYaw = 0, orbitPitch = 0, orbitElevation = 0;
 
-function orbitCamera(dx, dy) {
+export function orbitCamera(dx, dy) {
   orbitYaw -= Math.sin(Math.cos(orbitElevation) || 1) * dx * 0.01;
   orbitPitch += dy * 0.01;
+}
+
+export function setOrbitCamera(yaw, pitch) {
+  orbitYaw = yaw;
+  orbitPitch = pitch;
+  orbitElevation = 0;
+}
+
+export function getOrbitCamera() {
+  return { yaw: orbitYaw, pitch: orbitPitch };
 }
 
 function orbit(eye, target, pivot) {
   const [x, y, z] = eye.map((v, i) => v - pivot[i]);
   const base = Math.atan2(z, Math.hypot(x, y));
-  orbitElevation = clamp(base + orbitPitch, 0, Math.PI);
+  orbitElevation = clamp(base + orbitPitch, 0.06, Math.PI - 0.06);
   orbitPitch = orbitElevation - base;
   const m = multiply(translate(...pivot), rotateZ(orbitYaw), rotateX(-orbitPitch), translate(-pivot[0], -pivot[1], -pivot[2]));
   return lookAt(transformPoint(m, eye), transformPoint(m, target), transformDirection(m, [0, 0, 1]));
 }
 
-function chaseView(dt) {
-  const [x, y] = game.ball.p, vx = game.ball.v[0];
+function chaseView(dt, ball) {
+  const [x, y] = ball.p, vx = ball.v[0];
   const eye = [x + vx * 0.02, y - 3.2, 1.85], target = [x + vx * 0.08, y + 5, 0.4];
   const t = smoothFactor(0.22, dt);
   chaseEye = chaseEye ? lerp(chaseEye, eye, t) : eye;
@@ -1358,9 +663,10 @@ function drawPlunger() {
   }
 }
 
-function drawBall() {
-  const [x, y] = game.ball.p;
-  draw(sphereMesh, multiply(translate(x, y, BALL_RADIUS), game.ball.rotation, scale(BALL_RADIUS, BALL_RADIUS, BALL_RADIUS)), MATERIALS.ball);
+function drawBall(ball) {
+  const [x, y] = ball.p;
+  const material = ball.tint ? { ...MATERIALS.ball, color: ball.tint } : MATERIALS.ball;
+  draw(sphereMesh, multiply(translate(x, y, BALL_RADIUS), ball.rotation, scale(BALL_RADIUS, BALL_RADIUS, BALL_RADIUS)), material);
 }
 
 function drawScene(withBall = true) {
@@ -1371,7 +677,7 @@ function drawScene(withBall = true) {
   table.bumpers.forEach(drawBumper);
   table.flippers.forEach(drawFlipper);
   drawPlunger();
-  if (withBall) drawBall();
+  if (withBall) game.activeBalls.forEach(drawBall);
 }
 
 function drawWorld() {
@@ -1420,7 +726,10 @@ function setView(matrix, clipPlane) {
 }
 
 function drawEnvironment() {
-  const eye = transformPoint(board, [game.ball.p[0], game.ball.p[1], BALL_RADIUS]);
+  const envPos = game.activeBalls.length === 1
+    ? game.activeBalls[0].p
+    : center(rect(table.fields[game.field]));
+  const eye = transformPoint(board, [envPos[0], envPos[1], BALL_RADIUS]);
   const projection = perspective(Math.PI / 2, 1, 0.1, 200);
   gl.bindFramebuffer(gl.FRAMEBUFFER, environmentFramebuffer);
   gl.viewport(0, 0, ENVIRONMENT_SIZE, ENVIRONMENT_SIZE);
@@ -1458,38 +767,49 @@ function drawMirror(camera, mirror, projection) {
   gl.activeTexture(gl.TEXTURE0);
 }
 
-let trailAccum = 0;
 const TRAIL_STEP = 1 / 60;
+const trails = new Map();
+
+export function resetRenderTracking() {
+  trails.clear();
+  cameraFocus = null;
+  chaseEye = chaseTarget = null;
+}
 
 function updateTrail(dt) {
   if (game.state !== "play") {
-    trail.length = 0;
-    trailAccum = 0;
+    trails.clear();
     return;
   }
-  trailAccum += dt;
-  if (trail.length === 0) {
-    trail.unshift([...game.ball.p]);
-    trailAccum = 0;
-    return;
+
+  const activeBalls = new Set(game.activeBalls);
+  for (const ball of trails.keys()) if (!activeBalls.has(ball)) trails.delete(ball);
+  for (const ball of game.activeBalls) {
+    let trail = trails.get(ball);
+    if (!trail) {
+      trails.set(ball, { points: [[...ball.p]], elapsed: 0 });
+      continue;
+    }
+
+    trail.elapsed += dt;
+    while (trail.elapsed >= TRAIL_STEP) {
+      trail.elapsed -= TRAIL_STEP;
+      trail.points.unshift([...ball.p]);
+      if (trail.points.length > TRAIL_LENGTH) trail.points.pop();
+    }
+    trail.points[0][0] = ball.p[0];
+    trail.points[0][1] = ball.p[1];
   }
-  while (trailAccum >= TRAIL_STEP) {
-    trailAccum -= TRAIL_STEP;
-    trail.unshift([...game.ball.p]);
-    if (trail.length > TRAIL_LENGTH) trail.pop();
-  }
-  trail[0][0] = game.ball.p[0];
-  trail[0][1] = game.ball.p[1];
 }
 
-function drawTrail(projection) {
+function drawTrailPoints(trail, projection) {
   if (trail.length < 2) return;
   trail.forEach(([x, y], i) => {
     const [ax, ay] = trail[Math.max(i - 1, 0)], [bx, by] = trail[Math.min(i + 1, trail.length - 1)];
     const len = Math.hypot(ax - bx, ay - by) || 1;
     const age = i / (TRAIL_LENGTH - 1), w = TRAIL_WIDTH * (1 - age);
     const nx = -(ay - by) / len * w, ny = (ax - bx) / len * w;
-    trailPositions.set([x + nx, y + ny, TRAIL_HEIGHT, x - nx, y - ny, TRAIL_HEIGHT], i * 6);
+    trailPositions.set([x + nx, y + ny, BALL_RADIUS, x - nx, y - ny, BALL_RADIUS], i * 6);
     trailTexCoords.set([age, 1, age, -1], i * 4);
   });
   gl.useProgram(trailProgram);
@@ -1507,6 +827,10 @@ function drawTrail(projection) {
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, trail.length * 2);
   gl.depthMask(true);
   gl.disable(gl.BLEND);
+}
+
+function drawTrail(projection) {
+  for (const { points } of trails.values()) drawTrailPoints(points, projection);
 }
 
 function blurPass(source, target, step, threshold) {
@@ -1541,6 +865,54 @@ function drawComposite(bloomEnabled = true) {
   });
   gl.activeTexture(gl.TEXTURE0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+function drawSecondaryView(fieldIndex, viewport, trailOn, useConformalSky, dt, mainCamera, mainProjection) {
+  const field = rect(table.fields[fieldIndex]);
+  secondaryCameraRect = secondaryCameraRect
+    ? lerp(secondaryCameraRect, field, smoothFactor(0.08, dt))
+    : field;
+  const c = center(secondaryCameraRect);
+  const tall = Math.min(1, Math.max(0, (1.1 - viewport.width / viewport.height) / 0.6));
+  const target = add(c, lerp(CAMERA.wide.target, CAMERA.tall.target, tall));
+  const eye = add(c, lerp(CAMERA.wide.eye, CAMERA.tall.eye, tall));
+  const camera = lookAt(eye, target, [0, 0, 1]);
+  const projection = fitProjection(
+    camera, viewport.width, viewport.height, { top: 0, bottom: 0 },
+    fitCorners(secondaryCameraRect), 1, viewport.aspectRatio,
+  );
+  const previousViewport = gl.getParameter(gl.VIEWPORT);
+  const previousScissor = gl.getParameter(gl.SCISSOR_BOX);
+  const hadScissor = gl.isEnabled(gl.SCISSOR_TEST);
+  const previousMirrorStrength = mirrorStrength;
+
+  try {
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(viewport.x, viewport.y, viewport.width, viewport.height);
+    gl.viewport(viewport.x, viewport.y, viewport.width, viewport.height);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(program);
+    setView(camera, NO_CLIP);
+    gl.uniformMatrix4fv(uniforms.uProjection, false, projection);
+    gl.uniform2fv(uniforms.uScreenSize, [viewport.width, viewport.height]);
+    if (useConformalSky && conformalSky) drawSky(conformalSky);
+    else drawSky2(projection);
+
+    mirrorStrength = 0;
+    drawScene();
+    drawWorld();
+    if (trailOn) drawTrail(projection);
+  } finally {
+    mirrorStrength = previousMirrorStrength;
+    gl.useProgram(program);
+    setView(mainCamera, NO_CLIP);
+    gl.uniformMatrix4fv(uniforms.uProjection, false, mainProjection);
+    gl.uniform2fv(uniforms.uScreenSize, [canvas.width, canvas.height]);
+    gl.viewport(...previousViewport);
+    gl.scissor(...previousScissor);
+    if (hadScissor) gl.enable(gl.SCISSOR_TEST);
+    else gl.disable(gl.SCISSOR_TEST);
+  }
 }
 
 function resize() {
@@ -1580,16 +952,21 @@ function drawSky(texture) {
 
 let conformalSky = null;
 
-function render(dt, insets, ballCam, zoom, dev = {}) {
+export function render(dt, insets, ballCam, zoom, dev = {}) {
   const bloomOn = dev.bloom ?? true;
   const trailOn = dev.trail ?? true;
   const shadowsOn = dev.shadows ?? true;
   const paletteOverride = dev.palette ?? -1;
-  const strength = dev.mirror ?? 0.3;
-  const floorStyle = dev.floor ?? PLAIN_FLOOR;
+  const strength = dev.mirror ?? 0.25;
+  const floorStyle = dev.floor ?? CIRCUIT_FLOOR;
   const simDt = dev.simDt ?? dt;
 
   resize();
+  const secondaryField = secondaryFieldIndex();
+  dev.secondaryView?.setField(secondaryField);
+  const insetBounds = secondaryField === null ? null : dev.secondaryView?.getBounds();
+  const insetViewport = insetBounds ? canvasViewport(insetBounds) : null;
+  if (secondaryField === null || !insetViewport) secondaryCameraRect = null;
   updatePalette(dt, paletteOverride);
   updateTrail(simDt);
   const field = rect(table.fields[game.field]);
@@ -1614,16 +991,24 @@ function render(dt, insets, ballCam, zoom, dev = {}) {
     gl.disable(gl.POLYGON_OFFSET_FILL);
   }
 
+  const trackedBall = focusBall();
+  cameraFocus = cameraFocus
+    ? lerp(cameraFocus, trackedBall.p, smoothFactor(0.18, dt))
+    : [...trackedBall.p];
+
   let camera, projection;
   if (ballCam) {
-    camera = chaseView(dt);
+    camera = chaseView(dt, trackedBall);
     projection = perspective(2 * Math.atan(Math.tan(65 * Math.PI / 360) / zoom), canvas.width / canvas.height, 0.2, 120);
   } else {
     chaseEye = chaseTarget = null;
     const tall = Math.min(1, Math.max(0, (1.1 - canvas.width / canvas.height) / 0.6));
     const target = add(c, lerp(CAMERA.wide.target, CAMERA.tall.target, tall));
     camera = orbit(add(c, lerp(CAMERA.wide.eye, CAMERA.tall.eye, tall)), target, target);
-    projection = fitProjection(camera, canvas.clientWidth, canvas.clientHeight, insets, fitCorners(cameraRect), zoom);
+    projection = fitProjection(
+      camera, canvas.clientWidth, canvas.clientHeight, insets,
+      fitCorners(cameraRect), zoom, undefined, cameraFocus,
+    );
   }
 
   gl.useProgram(program);
@@ -1658,7 +1043,7 @@ function render(dt, insets, ballCam, zoom, dev = {}) {
   setView(camera, NO_CLIP);
 
   //Render the previous frame's transformed screen as the sky.
-  if (window.escherParams.enabled && conformalSky) {
+  if (dev.escherParams?.enabled && conformalSky) {
     drawSky(conformalSky);
   }
   else{
@@ -1669,6 +1054,12 @@ function render(dt, insets, ballCam, zoom, dev = {}) {
   drawScene();
   drawWorld();
   if (trailOn) drawTrail(projection);
+  if (secondaryField !== null && insetViewport?.width > 0 && insetViewport?.height > 0) {
+    drawSecondaryView(
+      secondaryField, insetViewport, trailOn,
+      Boolean(dev.escherParams?.enabled), dt, camera, projection,
+    );
+  }
   resolveScene();
 
   gl.disable(gl.DEPTH_TEST);
@@ -1676,7 +1067,7 @@ function render(dt, insets, ballCam, zoom, dev = {}) {
   if (bloomOn) drawBloom();
   drawComposite(bloomOn);
 
-  const p = window.escherParams;
+  const p = dev.escherParams ?? { enabled: false };
 
   if (p.enabled || floorStyle === CONFORMAL_FLOOR) {
       conformalSky = applyEscherGPU({
