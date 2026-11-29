@@ -16,7 +16,7 @@ src/
     sounds.js                  # Streamed EDM loop, Web Audio SFX gain/mute controls, and playback throttling
   game/
     table.js                   # Board dimensions, tuning constants, static table geometry
-    physics.js                 # Game state, per-ball contacts, multiball and physics simulation
+    physics.js                 # Game state, combo scoring, per-ball contacts, multiball and physics simulation
   geometry/
     meshes.js                  # Procedural cube, cylinder, torus, sphere, and flipper meshes
   input/
@@ -46,7 +46,7 @@ src/
   ui/
     escher-controls.js         # Conformal mapping controls and parameter state
     help.js                    # Controls dialog behavior
-    hud.js                     # HUD score/status updates
+    hud.js                     # HUD score, combo/multiplier, and status updates
     options.js                 # Unified Options panel (Audio, Visual, Gameplay, Debug), hotkeys, and stats
     secondary-view.js          # Multiball secondary-field inset overlay and bounds
     settings.js                # Camera presets, audio/difficulty bindings, orbit/zoom, touch layout and insets

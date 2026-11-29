@@ -217,10 +217,12 @@ export function createOptions({ toggleMusic, toggleSfx, toggleEscher } = {}) {
       const { yaw, pitch } = getOrbitCamera();
       const mbTarget = nextMultiballTarget();
       const mbInfo = mbTarget === null ? "MB MAX" : `MB @${mbTarget}`;
+      const comboInfo = `Combo ${game.combo} (${game.multiplier}x, ${game.comboTimer.toFixed(1)}s)`;
       statsEl.textContent =
         `FPS ${fps.toFixed(0).padStart(3)}   Field ${game.field + 1}   ${state.paused ? "PAUSED" : `${state.speed.toFixed(2)}x`}   ${mbInfo}\n` +
         `Ball (${x.toFixed(2)}, ${y.toFixed(2)})  |v| ${Math.hypot(vx, vy).toFixed(1)}\n` +
-        `Cam  y:${yaw.toFixed(2)} p:${pitch.toFixed(2)} z:${zoom.toFixed(2)}`;
+        `Cam  y:${yaw.toFixed(2)} p:${pitch.toFixed(2)} z:${zoom.toFixed(2)}\n` +
+        `${comboInfo}`;
     },
   };
 }

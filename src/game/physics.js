@@ -1,9 +1,10 @@
 import { identity, multiply, orthonormalize, rotateAxis } from "../math/mat4.js";
 import {
   ARROW_LIT, ARROW_REACH, AIM_MARGIN, AIM_SPACING, AIM_SPEED_STEP,
-  AIM_TARGET_SPREAD, AIM_TARGET_STEP, BALL_RADIUS, FIELDS, FLIPPER_Y, GATE_HALF,
-  GRAVITY, LAUNCH_CHARGE_SPEED, LAUNCH_FLASH, LAUNCH_SPEED, LANE_X, MAX_ACTIVE_BALLS,
-  MAX_SPEED, MULTIBALL_RESPAWN_BASE, MULTIBALL_RESPAWN_ESCALATION, MULTIBALL_SCORE,
+  AIM_TARGET_SPREAD, AIM_TARGET_STEP, BALL_RADIUS, COMBO_STEP, COMBO_TIMEOUT,
+  FIELDS, FLIPPER_Y, GATE_HALF, GRAVITY, LAUNCH_CHARGE_SPEED, LAUNCH_FLASH,
+  LAUNCH_SPEED, LANE_X, MAX_ACTIVE_BALLS, MAX_MULTIPLIER, MAX_SPEED,
+  MULTIBALL_RESPAWN_BASE, MULTIBALL_RESPAWN_ESCALATION, MULTIBALL_SCORE,
   MULTIBALL_THIRD_BALL_BONUS, SUBSTEPS, TILT_GRAVITY, TILT_MAX, TILT_SPEED,
   WALL_SOUND_DV, fieldIndexForY, flipperTip, table,
 } from "./table.js";
@@ -24,6 +25,9 @@ export const game = {
   ball: createBall(),
   activeBalls: [],
   score: 0,
+  combo: 0,
+  comboTimer: 0,
+  multiplier: 1,
   balls: 3,
   field: 0,
   tilt: [0, 0],
@@ -43,6 +47,19 @@ export const game = {
 
 const ballOnPlunger = ball => ball.p[0] > LANE_X && ball.p[1] < 2;
 
+function resetCombo() {
+  game.combo = 0;
+  game.comboTimer = 0;
+  game.multiplier = 1;
+}
+
+function registerBumperHit(points) {
+  game.combo++;
+  game.comboTimer = COMBO_TIMEOUT;
+  game.multiplier = Math.min(MAX_MULTIPLIER, 1 + Math.floor((game.combo - 1) / COMBO_STEP));
+  game.score += points * game.multiplier;
+}
+
 function nextRespawnGap() {
   return MULTIBALL_RESPAWN_BASE + Math.max(0, game.multiballsEarned - 1) * MULTIBALL_RESPAWN_ESCALATION;
 }
@@ -57,6 +74,7 @@ export function resetBall() {
   game.ball = createBall([(LANE_X + FIELDS[0].x1) / 2, 0.5 + BALL_RADIUS]);
   game.activeBalls = [game.ball];
   game.multiballCandidate = null;
+  resetCombo();
   game.charging = false;
   game.charge = 0;
   game.launch = 0;
@@ -68,6 +86,7 @@ export function teleportBall(position, field = fieldIndexForY(position[1])) {
   game.ball = createBall([...position]);
   game.activeBalls = [game.ball];
   game.multiballCandidate = null;
+  resetCombo();
   game.charging = false;
   game.charge = 0;
   game.field = field;
@@ -152,7 +171,7 @@ function collideBumpers(ball) {
       ball.v[1] += (bp.kick - vn) * n[1] / len;
     }
     if (!ball.bumperContacts.has(bp)) {
-      game.score += bp.points;
+      registerBumperHit(bp.points);
       bp.lit = 0.15;
       ball.bumperContacts.add(bp);
       game.sounds.add("bumper");
@@ -358,6 +377,10 @@ export function stepPhysics(dt) {
   if (game.charging) game.charge = Math.min(1, game.charge + dt);
   game.launch = Math.max(0, game.launch - dt);
   game.multiballNotice = Math.max(0, game.multiballNotice - dt);
+  if (game.comboTimer > 0) {
+    game.comboTimer -= dt;
+    if (game.comboTimer <= 0) resetCombo();
+  }
   const [left, right, down, up] = game.tilting;
   const tiltTarget = [right - left + game.tiltStick[0], up - down + game.tiltStick[1]]
     .map(d => TILT_MAX * Math.max(-1, Math.min(1, d)));
@@ -402,6 +425,7 @@ export function stepPhysics(dt) {
   }
   if (game.state !== "over" && game.activeBalls.length === 0) {
     game.balls--;
+    resetCombo();
     if (game.balls > 0) resetBall();
     else game.state = "over";
   }
