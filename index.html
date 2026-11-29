@@ -20,7 +20,46 @@
     <span id="secondaryViewLabel"></span>
   </div>
 
-  <div id="hud"></div>
+  <div id="hud" aria-live="polite">
+    <div class="hud-top">
+      <div class="hud-score-block">
+        <div class="hud-score-row">
+          <span class="hud-score-label">Score</span>
+          <span id="hudScore" class="hud-score-value">0</span>
+        </div>
+        <div id="hudMbTrack" class="hud-mb-track" title="Progress toward next multiball">
+          <span class="hud-mb-bar"><i id="hudMbFill" class="hud-mb-fill"></i></span>
+          <span id="hudMbLabel" class="hud-mb-label">MB 1,500</span>
+        </div>
+      </div>
+
+      <div class="hud-meta">
+        <div id="hudLives" class="hud-pill hud-lives" aria-label="Lives remaining: 3">
+          <span class="hud-pill-label">Lives</span>
+          <span class="hud-pips" aria-hidden="true">
+            <i class="hud-pip on"></i>
+            <i class="hud-pip on"></i>
+            <i class="hud-pip on"></i>
+          </span>
+        </div>
+        <div id="hudLevel" class="hud-pill hud-level">L1</div>
+        <div id="hudActive" class="hud-pill hud-active" hidden>×2</div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div id="hudCombo" class="hud-combo" data-tier="1" hidden>
+        <span class="hud-combo-text">
+          <span id="hudComboCount">COMBO 1</span>
+          <span class="hud-combo-sep">·</span>
+          <span id="hudComboMult" class="hud-combo-mult">1x</span>
+        </span>
+        <span class="hud-combo-bar"><i id="hudComboFill" class="hud-combo-fill"></i></span>
+      </div>
+      <div id="hudMultiball" class="hud-mb-banner" hidden>MULTIBALL!</div>
+      <div id="hudStatus" class="hud-status" hidden></div>
+    </div>
+  </div>
 
   <!-- =======================================
        RIGHT-SIDE CONTROL DOCK

@@ -39,6 +39,7 @@ export const game = {
   charging: false,
   launch: 0,
   nextMultiballScore: MULTIBALL_SCORE,
+  multiballFloorScore: 0,
   multiballsEarned: 0,
   multiballNotice: 0,
   multiballCandidate: null,
@@ -70,6 +71,14 @@ export function nextMultiballTarget() {
   return game.nextMultiballScore + thirdBallExtra;
 }
 
+export function multiballProgress() {
+  const target = nextMultiballTarget();
+  if (target === null) return { target: null, progress: 1 };
+  const span = Math.max(1, target - game.multiballFloorScore);
+  const progress = Math.max(0, Math.min(1, (game.score - game.multiballFloorScore) / span));
+  return { target, progress };
+}
+
 export function resetBall() {
   game.ball = createBall([(LANE_X + FIELDS[0].x1) / 2, 0.5 + BALL_RADIUS]);
   game.activeBalls = [game.ball];
@@ -97,6 +106,7 @@ export function newGame() {
   game.score = 0;
   game.balls = 3;
   game.nextMultiballScore = MULTIBALL_SCORE;
+  game.multiballFloorScore = 0;
   game.multiballsEarned = 0;
   game.multiballNotice = 0;
   resetBall();
@@ -316,6 +326,7 @@ function addMultiball() {
   game.activeBalls.push(ball);
   game.multiballCandidate = null;
   game.multiballsEarned++;
+  game.multiballFloorScore = game.score;
   game.nextMultiballScore = game.score + nextRespawnGap();
   game.multiballNotice = 3;
   game.sounds.add("bumper");
@@ -419,7 +430,11 @@ export function stepPhysics(dt) {
     const previousCount = game.activeBalls.length;
     game.activeBalls = game.activeBalls.filter(ball => ball.p[1] >= -BALL_RADIUS * 2);
     if (previousCount > 1 && game.activeBalls.length === 1 && game.multiballsEarned > 0) {
-      game.nextMultiballScore = Math.max(game.nextMultiballScore, game.score + nextRespawnGap());
+      const pushed = game.score + nextRespawnGap();
+      if (pushed > game.nextMultiballScore) {
+        game.multiballFloorScore = game.score;
+        game.nextMultiballScore = pushed;
+      }
       game.multiballCandidate = null;
     }
   }
