@@ -1,6 +1,6 @@
 const SOUNDS = {
   flipper: "sounds/flipper_press.wav",
-  launch: "sounds/ball_launch.wav",
+  launch: "sounds/ball_launch2.wav",
   bumper: "sounds/ball_hits_bumper.wav",
   wall: "sounds/ball_hits_wall2.wav",
 };
