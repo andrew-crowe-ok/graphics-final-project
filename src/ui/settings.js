@@ -15,9 +15,8 @@ export function createSettings({ game, help, options, audio, orbitCamera, setOrb
   const sfxToggle = document.getElementById("sfxToggle");
   const sfxVolume = document.getElementById("sfxVolume");
   const sfxVolumeValue = document.getElementById("sfxVolumeValue");
-  const uiDock = document.getElementById("uiDock");
-  const cameraRow = document.getElementById("cameraRow");
   const helpBtn = document.getElementById("helpBtn");
+  const optionsBtn = document.getElementById("optionsBtn");
   const escherControls = document.getElementById("escherControls");
   let cameraIndex = 0;
   let zoom = 1;
@@ -158,10 +157,9 @@ export function createSettings({ game, help, options, audio, orbitCamera, setOrb
   window.addEventListener("orientationchange", () => requestAnimationFrame(onViewportChange));
 
   function updateOptionsLabel() {
-    const button = document.getElementById("optionsBtn");
-    if (!button) return;
-    button.textContent = isCompact() ? "⚙ Options" : "⚙ Options (O)";
-    button.classList.toggle("active", options.state.open);
+    if (!optionsBtn) return;
+    optionsBtn.textContent = isCompact() ? "⚙ Options" : "⚙ Options (O)";
+    optionsBtn.classList.toggle("active", options.state.open);
   }
 
   function syncMobileControls() {
@@ -187,6 +185,7 @@ export function createSettings({ game, help, options, audio, orbitCamera, setOrb
 
   return {
     setTouchMode,
+    measureInsets,
     toggleCamera,
     toggleMusic,
     toggleSfx,

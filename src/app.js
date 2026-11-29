@@ -87,6 +87,7 @@ export function startApp() {
   audio.syncGameState();
   syncTheme();
   updateHud();
+  settings.measureInsets();
 
   let last;
   function frame(now) {

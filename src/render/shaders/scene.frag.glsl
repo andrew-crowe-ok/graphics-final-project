@@ -36,7 +36,7 @@ uniform vec4 uFloorSpots[MAX_FLOOR_SPOTS];
 uniform int uSpotCount;
 uniform float uFloorBase;
 uniform float uAmbientScale;
-uniform vec4 uGridEffect;
+uniform vec3 uGridEffect;
 uniform mat3 uView;
 
 uniform vec3 uColor;
@@ -87,14 +87,11 @@ float spotGlowAt(vec2 p) {
   float glow = 0.0;
   for (int i = 0; i < MAX_FLOOR_SPOTS; i++) {
     if (i >= uSpotCount) break;
-    float intensity = uFloorSpots[i].z;
     float radius = uFloorSpots[i].w;
-    if (intensity > 0.0 && radius > 0.0) {
-      vec2 d = p - uFloorSpots[i].xy;
-      float d2 = dot(d, d);
-      if (d2 < radius * radius)
-        glow += intensity * (1.0 - smoothstep(radius * 0.82, radius, sqrt(d2)));
-    }
+    vec2 d = p - uFloorSpots[i].xy;
+    float d2 = dot(d, d);
+    if (d2 < radius * radius)
+      glow += uFloorSpots[i].z * (1.0 - smoothstep(radius * 0.82, radius, sqrt(d2)));
   }
   return glow;
 }
@@ -159,24 +156,20 @@ vec3 reflection(vec2 uv) {
                + texture(uReflection, uv + vec2(h.x, -h.y)).rgb + texture(uReflection, uv - vec2(h.x, -h.y)).rgb);
 }
 
+// Steady dim grid in attract mode, beat-synced sweep during play.
 float gridEmissionMod(vec2 uv) {
-  float beatPhase = uGridEffect.y;
-  float play = uGridEffect.z;
-  float energy = uGridEffect.w;
+  float beatPhase = uGridEffect.x;
+  float play = uGridEffect.y;
+  float energy = uGridEffect.z;
 
-  // Attract mode: steady dim background grid (no pulse, no flicker)
-  float attractMod = 0.45;
-
-  // Gameplay mode: constant-BPM beat pulse sweeping forward along +Y (no flicker)
   float kick = exp(-beatPhase * 4.5);
-  float offPhase = fract(beatPhase + 0.5);
-  float offBeat = exp(-offPhase * 6.0);
+  float offBeat = exp(-fract(beatPhase + 0.5) * 6.0);
   float sweepWave = 0.5 + 0.5 * sin(uv.y * 0.5 - beatPhase * 6.2831853);
   float playMod = (0.65 + 0.3 * energy)
                 + (2.1 + 1.5 * energy) * kick * (0.4 + 0.6 * sweepWave)
                 + (0.95 + 0.85 * energy) * offBeat * sweepWave;
 
-  return mix(attractMod, playMod, play);
+  return mix(0.45, playMod, play);
 }
 
 void main() {

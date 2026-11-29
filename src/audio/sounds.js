@@ -167,9 +167,7 @@ export function createSoundPlayer({ isAttract = () => false, isGameOver = () => 
       syncSfxGain();
     },
     suspend() {
-      musicStartAttempt++;
-      musicStartPending = false;
-      musicElement.pause();
+      pauseMusic();
       audio.suspend().catch(error => console.error("Could not suspend audio:", error));
     },
     attachHelpDialog(dialog) {

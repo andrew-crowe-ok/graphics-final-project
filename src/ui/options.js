@@ -134,7 +134,7 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
   }
 
   let fps = 60;
-  let statsElapsed = 0;
+  let statsElapsed = 0.1;
 
   return {
     state,

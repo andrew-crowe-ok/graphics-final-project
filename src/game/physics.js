@@ -186,11 +186,9 @@ function resolveSegment(ball, ax, ay, bx, by, reach, restitution) {
 
 function resolveFlipper(ball, f) {
   const ax = f.pivot[0], ay = f.pivot[1];
-  const bx = ax + f.side * f.length * Math.cos(f.angle);
-  const by = ay + f.length * Math.sin(f.angle);
-  const abx = bx - ax, aby = by - ay;
-  const abLenSq = abx * abx + aby * aby;
-  const t = abLenSq > 0 ? Math.max(0, Math.min(1, ((ball.p[0] - ax) * abx + (ball.p[1] - ay) * aby) / abLenSq)) : 0;
+  const abx = f.side * f.length * Math.cos(f.angle);
+  const aby = f.length * Math.sin(f.angle);
+  const t = Math.max(0, Math.min(1, ((ball.p[0] - ax) * abx + (ball.p[1] - ay) * aby) / (f.length * f.length)));
   const rx = abx * t, ry = aby * t;
   return resolvePoint(ball, ax + rx, ay + ry, BALL_RADIUS + f.radius, 0.3, -f.omega * ry, f.omega * rx);
 }
@@ -441,9 +439,10 @@ export function stepPhysics(dt) {
     if (game.comboTimer <= 0) resetCombo();
   }
   const [left, right, down, up] = game.tilting;
-  const tiltTarget = [right - left + game.tiltStick[0], up - down + game.tiltStick[1]]
-    .map(d => TILT_MAX * Math.max(-1, Math.min(1, d)));
-  game.tilt = game.tilt.map((t, i) => approach(t, tiltTarget[i], TILT_SPEED * dt));
+  const tiltX = TILT_MAX * Math.max(-1, Math.min(1, right - left + game.tiltStick[0]));
+  const tiltY = TILT_MAX * Math.max(-1, Math.min(1, up - down + game.tiltStick[1]));
+  game.tilt[0] = approach(game.tilt[0], tiltX, TILT_SPEED * dt);
+  game.tilt[1] = approach(game.tilt[1], tiltY, TILT_SPEED * dt);
   for (const bp of table.bumpers) bp.lit = Math.max(0, bp.lit - dt);
   for (const a of table.arrows) a.lit = Math.max(0, a.lit - dt);
 

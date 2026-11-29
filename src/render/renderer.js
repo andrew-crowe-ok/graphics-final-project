@@ -126,6 +126,7 @@ const ATTRACT_FLASH_INTERVAL = 1 / 2.2;
 const ATTRACT_COIL_SPEED = 18.0;
 const ATTRACT_COIL_DECAY = 0.085;
 const EDM_BPM = 106;
+const MAX_ARROWS = 32;
 const MAX_FLOOR_SPOTS = 8;
 const CENTER_EMBLEM = [9.2, 12.0];
 const BOTTOM_DOTS = [[7.4, 1.6], [9.2, 1.6], [11.0, 1.6]];
@@ -430,7 +431,7 @@ const ATTRACT_ELEMENTS = [
   { kind: "flipper", index: 0, weight: 1.0 },
   { kind: "flipper", index: 1, weight: 1.0 },
   { kind: "flipper", index: 2, weight: 1.0 },
-  // Visible upper-deck bumpers & flippers (Gate 0 / lower Field 1)
+  // Upper-deck bumpers and flippers visible from field 0
   { kind: "bumper", index: 3, weight: 0.4, spot: [5.6, 51, 1.9] },
   { kind: "bumper", index: 4, weight: 0.4, spot: [12.8, 51, 1.9] },
   { kind: "flipper", index: 3, weight: 0.35 },
@@ -453,7 +454,6 @@ const attract = {
 
 const gridBeat = {
   time: 0,
-  beatIndex: 0,
   beatPhase: 0,
   playBlend: 0,
   energy: 0,
@@ -462,10 +462,7 @@ const gridBeat = {
 
 function updateGridEffect(dt) {
   gridBeat.time += dt;
-
-  const beats = gridBeat.time * (EDM_BPM / 60);
-  gridBeat.beatIndex = Math.floor(beats);
-  gridBeat.beatPhase = beats - gridBeat.beatIndex;
+  gridBeat.beatPhase = (gridBeat.time * (EDM_BPM / 60)) % 1;
 
   const targetPlay = game.attract ? 0 : 1;
   gridBeat.playBlend += (targetPlay - gridBeat.playBlend) * smoothFactor(0.12, dt);
@@ -534,6 +531,15 @@ function resetAttractState() {
   attract.spotCount = 0;
 }
 
+function addAttractSpot(x, y, intensity, radius) {
+  if (attract.spotCount >= MAX_FLOOR_SPOTS || intensity <= 0.005 || radius <= 0) return;
+  const base = attract.spotCount++ * 4;
+  attract.spots[base] = x;
+  attract.spots[base + 1] = y;
+  attract.spots[base + 2] = intensity;
+  attract.spots[base + 3] = radius;
+}
+
 function updateAttract(dt) {
   if (!game.attract) {
     if (attract.wasActive) {
@@ -557,19 +563,9 @@ function updateAttract(dt) {
   attract.bumpers.fill(0);
   attract.flippers.fill(0);
   attract.arrows.fill(0);
-  attract.spots.fill(0);
   attract.spotCount = 0;
 
-  function addSpot(x, y, intensity, radius) {
-    if (attract.spotCount >= MAX_FLOOR_SPOTS || intensity <= 0.005) return;
-    const base = attract.spotCount++ * 4;
-    attract.spots[base] = x;
-    attract.spots[base + 1] = y;
-    attract.spots[base + 2] = intensity;
-    attract.spots[base + 3] = radius;
-  }
-
-  // 1. Random bumper & flipper flashes (~2.2/sec with slight handoff overlap)
+  // Random bumper and flipper flashes
   for (let i = attract.flashes.length - 1; i >= 0; i--) {
     const f = attract.flashes[i];
     f.age += dt;
@@ -582,14 +578,13 @@ function updateAttract(dt) {
     const el = ATTRACT_ELEMENTS[f.index];
     if (el.kind === "bumper") {
       attract.bumpers[el.index] = Math.max(attract.bumpers[el.index], level);
-      if (el.spot) addSpot(el.spot[0], el.spot[1], level * 0.65, el.spot[2]);
+      if (el.spot) addAttractSpot(el.spot[0], el.spot[1], level * 0.65, el.spot[2]);
     } else if (el.kind === "flipper") {
       attract.flippers[el.index] = Math.max(attract.flippers[el.index], level);
     }
   }
 
-  // 2. Distinct choreographed floor patterns:
-  //    a) Directional runway arrow chase up the launch lane & across the top (0..13) + Field 1 center (14..20)
+  // Runway arrow chases (launch lane and top arc, then field 1 center)
   const f0Head = (attract.time * 7.0) % 18 - 1;
   for (let i = 0; i < 14; i++) {
     const behind = f0Head - i;
@@ -607,23 +602,23 @@ function updateAttract(dt) {
     }
   }
 
-  //    b) Circular center target: smooth rhythmic breathing beacon (1 pulse per 6 beats)
+  // Center emblem pulse
   const barPhase = (attract.time * (EDM_BPM / 60) / 6) % 1;
   const breath = 0.5 - 0.5 * Math.cos(barPhase * Math.PI * 2);
-  addSpot(CENTER_EMBLEM[0], CENTER_EMBLEM[1], Math.pow(breath, 1.6) * 0.95, 3.0);
+  addAttractSpot(CENTER_EMBLEM[0], CENTER_EMBLEM[1], Math.pow(breath, 1.6) * 0.95, 3.0);
 
-  //    c) Bottom 3 dots: orderly left -> center -> right -> center -> left ping-pong march
+  // Bottom dots ping-pong
   const dotPhase = (attract.time * 1.7) % 4;
   const dotHead = dotPhase <= 2 ? dotPhase : 4 - dotPhase;
   for (let d = 0; d < BOTTOM_DOTS.length; d++) {
     const dist = Math.abs(d - dotHead);
     if (dist < 0.85) {
       const w = 0.5 * (1 + Math.cos(Math.PI * dist / 0.85));
-      addSpot(BOTTOM_DOTS[d][0], BOTTOM_DOTS[d][1], Math.pow(w, 1.8) * 1.15, 0.6);
+      addAttractSpot(BOTTOM_DOTS[d][0], BOTTOM_DOTS[d][1], Math.pow(w, 1.8) * 1.15, 0.6);
     }
   }
 
-  // 3. Plunger coil rings: moving light up & down with a very short decaying tail
+  // Plunger coil wave
   const span = COIL_RINGS - 1;
   const decay = Math.exp(-dt / ATTRACT_COIL_DECAY);
   for (let i = 0; i < COIL_RINGS; i++) {
@@ -871,7 +866,9 @@ function lightProjection() {
 }
 
 const IDENTITY_MAT = identity();
-let view, board, parent, lightViewProjection, shadowMatrix;
+const SHADOW_BIAS = multiply(translate(0.5, 0.5, 0.5), scale(0.5, 0.5, 0.5));
+const ENV_PROJECTION = perspective(Math.PI / 2, 1, 0.1, 200);
+let view, board, lightViewProjection, shadowMatrix;
 let mirrorStrength = 0;
 let shadowPass = false;
 const BLACK = [0, 0, 0];
@@ -888,12 +885,11 @@ const _ballMat = new Float32Array(16);
 const tintedBallMat = { ...MATERIALS.ball };
 
 function setParent(mat) {
-  parent = mat;
   if (shadowPass) {
-    multiplyInto(_lightParent, lightViewProjection, parent);
+    multiplyInto(_lightParent, lightViewProjection, mat);
   } else {
-    multiplyInto(_viewParent, view, parent);
-    multiplyInto(_shadowParent, shadowMatrix, parent);
+    multiplyInto(_viewParent, view, mat);
+    multiplyInto(_shadowParent, shadowMatrix, mat);
   }
 }
 
@@ -931,9 +927,6 @@ function draw(mesh, model, mat, boost = 1) {
   gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
 }
 
-const box = (x0, y0, z0, x1, y1, z1) =>
-  multiply(translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), scale((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2));
-
 function boxInto(out, x0, y0, z0, x1, y1, z1) {
   out[0] = (x1 - x0) * 0.5; out[1] = 0; out[2] = 0; out[3] = 0;
   out[4] = 0; out[5] = (y1 - y0) * 0.5; out[6] = 0; out[7] = 0;
@@ -941,6 +934,8 @@ function boxInto(out, x0, y0, z0, x1, y1, z1) {
   out[12] = (x0 + x1) * 0.5; out[13] = (y0 + y1) * 0.5; out[14] = (z0 + z1) * 0.5; out[15] = 1;
   return out;
 }
+
+const box = (x0, y0, z0, x1, y1, z1) => boxInto(new Float32Array(16), x0, y0, z0, x1, y1, z1);
 
 const upright = rotateX(Math.PI / 2);
 const post = (x, y, r, z0, h) => multiply(translate(x, y, z0 + h / 2), upright, scale(r, h / 2, r));
@@ -1134,23 +1129,22 @@ function floorRect(i) {
 }
 
 const FLOOR_RECTS_FLAT = new Float32Array(table.fields.flatMap((_, i) => floorRect(i)));
+gl.useProgram(program);
+gl.uniform4fv(uniforms.uFloorRects, FLOOR_RECTS_FLAT);
 const _floorView = new Float32Array(16);
 const lightDirData = new Float32Array(LIGHTS.length * 3);
 const lightColorData = new Float32Array(LIGHTS.length * 3);
 const viewMat3 = new Float32Array(9);
-const activeArrowsData = new Float32Array(32 * 3);
+const activeArrowsData = new Float32Array(MAX_ARROWS * 3);
 
 function setView(matrix, clipPlane) {
   view = matrix;
   multiplyInto(_floorView, view, board);
   for (let i = 0; i < LIGHT_WORLD_DIRS.length; i++) {
     const dir = LIGHT_WORLD_DIRS[i];
-    const x = view[0] * dir[0] + view[4] * dir[1] + view[8] * dir[2];
-    const y = view[1] * dir[0] + view[5] * dir[1] + view[9] * dir[2];
-    const z = view[2] * dir[0] + view[6] * dir[1] + view[10] * dir[2];
-    lightDirData[i * 3] = x;
-    lightDirData[i * 3 + 1] = y;
-    lightDirData[i * 3 + 2] = z;
+    lightDirData[i * 3] = view[0] * dir[0] + view[4] * dir[1] + view[8] * dir[2];
+    lightDirData[i * 3 + 1] = view[1] * dir[0] + view[5] * dir[1] + view[9] * dir[2];
+    lightDirData[i * 3 + 2] = view[2] * dir[0] + view[6] * dir[1] + view[10] * dir[2];
   }
   gl.uniform3fv(uniforms.uLightDir, lightDirData);
   gl.uniform3f(uniforms.uUp, view[8], view[9], view[10]);
@@ -1158,7 +1152,6 @@ function setView(matrix, clipPlane) {
   gl.uniform3f(uniforms.uBoardX, _floorView[0], _floorView[1], _floorView[2]);
   gl.uniform3f(uniforms.uBoardY, _floorView[4], _floorView[5], _floorView[6]);
   gl.uniform3f(uniforms.uFloorNormal, _floorView[8], _floorView[9], _floorView[10]);
-  gl.uniform4fv(uniforms.uFloorRects, FLOOR_RECTS_FLAT);
   gl.uniform4fv(uniforms.uClipPlane, clipPlane);
   viewMat3[0] = view[0]; viewMat3[1] = view[1]; viewMat3[2] = view[2];
   viewMat3[3] = view[4]; viewMat3[4] = view[5]; viewMat3[5] = view[6];
@@ -1171,18 +1164,17 @@ function drawEnvironment() {
     ? game.activeBalls[0].p
     : center(rect(table.fields[game.field]));
   const eye = transformPoint(board, [envPos[0], envPos[1], BALL_RADIUS]);
-  const projection = perspective(Math.PI / 2, 1, 0.1, 200);
   gl.bindFramebuffer(gl.FRAMEBUFFER, environmentFramebuffer);
   gl.viewport(0, 0, ENVIRONMENT_SIZE, ENVIRONMENT_SIZE);
   gl.activeTexture(gl.TEXTURE6);
   gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
   gl.activeTexture(gl.TEXTURE0);
-  gl.uniformMatrix4fv(uniforms.uProjection, false, projection);
+  gl.uniformMatrix4fv(uniforms.uProjection, false, ENV_PROJECTION);
   CUBE_FACES.forEach(({ dir, up }, i) => {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, environmentMap, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     setView(lookAt(eye, add(eye, dir), up), NO_CLIP);
-    drawSky2(projection, ENVIRONMENT_STAR_SCALE);
+    drawSky2(ENV_PROJECTION, ENVIRONMENT_STAR_SCALE);
     drawScene(false);
   });
   gl.activeTexture(gl.TEXTURE6);
@@ -1223,8 +1215,7 @@ function updateTrail(dt) {
     return;
   }
 
-  const activeBalls = new Set(game.activeBalls);
-  for (const ball of trails.keys()) if (!activeBalls.has(ball)) trails.delete(ball);
+  for (const ball of trails.keys()) if (!game.activeBalls.includes(ball)) trails.delete(ball);
   for (const ball of game.activeBalls) {
     let trail = trails.get(ball);
     if (!trail) {
@@ -1259,7 +1250,7 @@ function drawTrailPoints(trail, projection) {
     trailTexCoords[tOff + 2] = age; trailTexCoords[tOff + 3] = -1;
   }
   gl.useProgram(trailProgram);
-  gl.uniformMatrix4fv(trailUniforms.uModelView, false, multiply(view, board));
+  gl.uniformMatrix4fv(trailUniforms.uModelView, false, _floorView);
   gl.uniformMatrix4fv(trailUniforms.uProjection, false, projection);
   gl.uniform3fv(trailUniforms.uColor, palette.trail);
   gl.bindBuffer(gl.ARRAY_BUFFER, trailPositionBuffer);
@@ -1431,12 +1422,10 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   cameraRect = cameraRect ? lerp(cameraRect, field, smoothFactor(0.08, dt)) : field;
   const c = center(cameraRect);
   board = multiply(translate(c[0], c[1], 0), rotateY(game.tilt[0]), rotateX(-game.tilt[1]), translate(-c[0], -c[1], 0));
-  const mirror = multiply(board, scale(1, 1, -1),
-    translate(c[0], c[1], 0), rotateX(game.tilt[1]), rotateY(-game.tilt[0]), translate(-c[0], -c[1], 0));
 
   if (shadowsOn || !shadowMatrix) {
     lightViewProjection = multiply(lightProjection(), lightView);
-    shadowMatrix = multiply(translate(0.5, 0.5, 0.5), scale(0.5, 0.5, 0.5), lightViewProjection);
+    shadowMatrix = multiply(SHADOW_BIAS, lightViewProjection);
   }
 
   if (shadowsOn) {
@@ -1493,14 +1482,14 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   gl.uniform3fv(uniforms.uLightColor, lightColorData);
   gl.uniform1f(uniforms.uAmbientScale, game.attract ? ATTRACT_AMBIENT_SCALE : 1);
   gl.uniform1f(uniforms.uFloorBase, game.attract ? ATTRACT_FLOOR_DIM : 1);
-  gl.uniform4f(uniforms.uGridEffect, gridBeat.beatIndex, gridBeat.beatPhase, gridBeat.playBlend, gridBeat.energy);
+  gl.uniform3f(uniforms.uGridEffect, gridBeat.beatPhase, gridBeat.playBlend, gridBeat.energy);
   gl.uniform3fv(uniforms.uFogColor, palette.fog);
   gl.uniform3fv(uniforms.uFloorEmissive, palette.insert);
 
   let arrowCount = 0;
   for (let i = 0; i < table.arrows.length; i++) {
     const intensity = game.attract ? attract.arrows[i] : table.arrows[i].lit / ARROW_LIT;
-    if (intensity > 0.001 && arrowCount < 32) {
+    if (intensity > 0.001 && arrowCount < MAX_ARROWS) {
       const a = table.arrows[i];
       const base = arrowCount++ * 3;
       activeArrowsData[base] = a.p[0];
@@ -1548,7 +1537,11 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   envFrameCount++;
 
   mirrorStrength = strength;
-  if (mirrorStrength > 0) drawMirror(camera, mirror, projection);
+  if (mirrorStrength > 0) {
+    const mirror = multiply(board, scale(1, 1, -1),
+      translate(c[0], c[1], 0), rotateX(game.tilt[1]), rotateY(-game.tilt[0]), translate(-c[0], -c[1], 0));
+    drawMirror(camera, mirror, projection);
+  }
   gl.bindFramebuffer(gl.FRAMEBUFFER, msaaFramebuffer);
   gl.viewport(0, 0, canvas.width, canvas.height);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
