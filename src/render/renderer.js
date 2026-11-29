@@ -76,7 +76,7 @@ const COMPOSITE_FRAGMENT_SHADER = shaderSources.COMPOSITE_FRAGMENT_SHADER;
 
 const NO_MAPPING = 0, EMISSION_MAPPING = 1, FLOOR_MAPPING = 2;
 export const CIRCUIT_FLOOR = 0;
-const CONFORMAL_FLOOR = 1;
+export const CONFORMAL_FLOOR = 1;
 
 const LIGHTS = [
   { pos: [-22, 8, 22], color: [0.55, 0.65, 0.85] },

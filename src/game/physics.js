@@ -401,7 +401,7 @@ function isClear(p, v, goalY) {
 function aimShot(ball, hitter) {
   const field = FIELDS.findLastIndex(f => hitter.pivot[1] >= f.y0);
   if (field + 1 >= FIELDS.length || Math.random() < game.difficulty) return;
-  const gate = table.gates[field], goalY = FIELDS[field + 1].y0 + FLIPPER_Y + 1;
+  const gate = table.gates[field], goalY = FIELDS[field + 1].y0 + FLIPPER_Y + 4;
   const g = GRAVITY, dy = goalY - ball.p[1];
   for (let speed = Math.sqrt(g * (dy + Math.hypot(GATE_HALF, dy))); speed <= MAX_SPEED; speed += AIM_SPEED_STEP)
     for (let tx = gate.x - AIM_TARGET_SPREAD; tx <= gate.x + AIM_TARGET_SPREAD; tx += AIM_TARGET_STEP) {

@@ -1,8 +1,8 @@
 const SOUNDS = {
   flipper: "sounds/flipper_press.wav",
-  launch: "sounds/ball_launch.wav",
-  bumper: "sounds/ball_hits_bumper.wav",
-  wall: "sounds/ball_hits_wall.wav",
+  launch: "sounds/ball_launch2.wav",
+  bumper: "sounds/ball_hits_bumper2.mp3",
+  wall: "sounds/ball_hits_wall2.wav",
 };
 const SOUND_GAP = 0.08;
 const MUSIC_PATH = "sounds/edm.mp3";
@@ -29,6 +29,8 @@ export function createSoundPlayer({ isAttract = () => false, isGameOver = () => 
   let musicStartAttempt = 0;
   let userActivated = false;
   let autoplayBlocked = false;
+  let pausedOutside = false;
+  let musicPlaying = false;
   let isHelpOpen = () => false;
 
   function syncSfxGain() {
@@ -49,17 +51,28 @@ export function createSoundPlayer({ isAttract = () => false, isGameOver = () => 
 
   musicElement.addEventListener("error", () =>
     console.error(`Failed to load music ${MUSIC_PATH}:`, musicElement.error));
+  musicElement.addEventListener("play", () => {
+    if (musicElement.paused) return;
+    pausedOutside = false;
+    musicPlaying = true;
+  });
 
   function pauseMusic() {
     musicStartAttempt++;
     musicStartPending = false;
+    musicPlaying = false;
     musicElement.pause();
   }
 
   function startMusic() {
-    if (!musicEnabled || autoplayBlocked || isGameOver() || isHelpOpen() || document.hidden || musicElement.error || !musicElement.paused || musicStartPending) return;
+    if (musicPlaying && musicElement.paused && !musicStartPending && !document.hidden) {
+      musicPlaying = false;
+      pausedOutside = true;
+    }
+    if (!musicEnabled || autoplayBlocked || pausedOutside || isGameOver() || isHelpOpen() || document.hidden || musicElement.error || !musicElement.paused || musicStartPending) return;
     const attempt = ++musicStartAttempt;
     musicStartPending = true;
+    musicPlaying = true;
     musicElement.play()
       .then(() => {
         if (attempt === musicStartAttempt) musicStartPending = false;
@@ -67,6 +80,7 @@ export function createSoundPlayer({ isAttract = () => false, isGameOver = () => 
       .catch(error => {
         if (attempt !== musicStartAttempt) return;
         musicStartPending = false;
+        musicPlaying = false;
         if (error?.name === "NotAllowedError") {
           autoplayBlocked = true;
           return;
@@ -124,6 +138,7 @@ export function createSoundPlayer({ isAttract = () => false, isGameOver = () => 
     if (musicEnabled) {
       setMusicEnabled(false);
     } else {
+      pausedOutside = false;
       setMusicEnabled(true);
       audio.resume().then(startMusic).catch(error => console.error("Could not resume audio:", error));
     }
