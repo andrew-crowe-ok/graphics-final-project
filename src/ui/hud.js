@@ -20,7 +20,6 @@ export function createHud(game, syncTouchControls) {
   const mbLabelEl = document.getElementById("hudMbLabel");
   const livesEl = document.getElementById("hudLives");
   const pipEls = [...livesEl.querySelectorAll(".hud-pip")];
-  const activeEl = document.getElementById("hudActive");
   const comboEl = document.getElementById("hudCombo");
   const comboCountEl = document.getElementById("hudComboCount");
   const comboMultEl = document.getElementById("hudComboMult");
@@ -31,12 +30,11 @@ export function createHud(game, syncTouchControls) {
   const prev = {
     score: null,
     balls: null,
-    active: null,
     combo: null,
     multiplier: null,
     tier: null,
     comboPct: null,
-    mbTarget: undefined,
+    mbMax: null,
     mbPct: null,
     mbNotice: null,
     status: null,
@@ -57,12 +55,12 @@ export function createHud(game, syncTouchControls) {
     }
 
     const { target: mbTarget, progress: mbProgress } = multiballProgress();
+    const isMax = mbTarget === null;
     const mbPct = Math.round(mbProgress * 1000) / 1000;
-    if (mbTarget !== prev.mbTarget) {
-      prev.mbTarget = mbTarget;
-      const isMax = mbTarget === null;
+    if (isMax !== prev.mbMax) {
+      prev.mbMax = isMax;
       mbTrackEl.classList.toggle("is-max", isMax);
-      mbLabelEl.textContent = isMax ? "MAX BALLS" : `MB ${mbTarget.toLocaleString()}`;
+      mbLabelEl.textContent = isMax ? "Max" : "+1 ball";
     }
     if (mbPct !== prev.mbPct) {
       prev.mbPct = mbPct;
@@ -73,13 +71,6 @@ export function createHud(game, syncTouchControls) {
       prev.balls = game.balls;
       livesEl.setAttribute("aria-label", `Lives remaining: ${game.balls}`);
       pipEls.forEach((pip, i) => pip.classList.toggle("on", i < game.balls));
-    }
-
-    const activeCount = game.activeBalls.length;
-    if (activeCount !== prev.active) {
-      prev.active = activeCount;
-      activeEl.hidden = activeCount <= 1;
-      if (activeCount > 1) activeEl.textContent = `×${activeCount}`;
     }
 
     const comboActive = game.combo > 0;

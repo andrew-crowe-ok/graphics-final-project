@@ -261,13 +261,6 @@
       box-shadow: 0 0 6px var(--accent), 0 0 10px rgba(var(--accent-rgb), 0.65);
     }
 
-    .hud-active {
-      color: #ffd9b3;
-      border-color: rgba(255, 140, 66, 0.68);
-      background: rgba(34, 14, 4, 0.78);
-      box-shadow: 0 0 10px rgba(255, 120, 40, 0.4);
-    }
-
     .hud-bottom {
       display: flex;
       align-items: center;
@@ -379,7 +372,6 @@
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 10px rgba(255, 79, 160, 0.75);
     }
 
-    .hud-active[hidden],
     .hud-combo[hidden],
     .hud-mb-banner[hidden],
     .hud-status[hidden] {

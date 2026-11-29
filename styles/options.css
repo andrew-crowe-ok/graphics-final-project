@@ -38,6 +38,8 @@
 #optionsPanel.open {
   display: flex;
   flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
 }
 
 .opt-header {
@@ -100,6 +102,7 @@
 /* Collapsible Options Cards */
 
 .opt-section {
+  flex-shrink: 0;
   background: linear-gradient(180deg, var(--card-top), var(--card-bottom));
   border: 1px solid rgba(var(--accent-rgb), 0.36);
   border-top-color: rgba(var(--accent-rgb), 0.5);
