@@ -161,41 +161,70 @@ function closestOnSegment(p, a, b) {
   return [a[0] + ab[0] * t, a[1] + ab[1] * t];
 }
 
-function resolve(ball, q, reach, restitution, vs = [0, 0]) {
-  const d = sub(ball.p, q);
-  const dist = Math.hypot(d[0], d[1]);
-  if (dist >= reach || dist === 0) return false;
-  const n = [d[0] / dist, d[1] / dist];
-  ball.p[0] += n[0] * (reach - dist);
-  ball.p[1] += n[1] * (reach - dist);
-  const vn = dot(sub(ball.v, vs), n);
+function resolvePoint(ball, qx, qy, reach, restitution, vsx = 0, vsy = 0) {
+  const dx = ball.p[0] - qx, dy = ball.p[1] - qy;
+  const distSq = dx * dx + dy * dy;
+  if (distSq >= reach * reach || distSq === 0) return false;
+  const dist = Math.sqrt(distSq);
+  const nx = dx / dist, ny = dy / dist;
+  ball.p[0] += nx * (reach - dist);
+  ball.p[1] += ny * (reach - dist);
+  const vn = (ball.v[0] - vsx) * nx + (ball.v[1] - vsy) * ny;
   if (vn < 0) {
-    ball.v[0] -= (1 + restitution) * vn * n[0];
-    ball.v[1] -= (1 + restitution) * vn * n[1];
+    ball.v[0] -= (1 + restitution) * vn * nx;
+    ball.v[1] -= (1 + restitution) * vn * ny;
   }
   return true;
 }
 
+function resolveSegment(ball, ax, ay, bx, by, reach, restitution) {
+  const abx = bx - ax, aby = by - ay;
+  const abLenSq = abx * abx + aby * aby;
+  const t = abLenSq > 0 ? Math.max(0, Math.min(1, ((ball.p[0] - ax) * abx + (ball.p[1] - ay) * aby) / abLenSq)) : 0;
+  return resolvePoint(ball, ax + abx * t, ay + aby * t, reach, restitution);
+}
+
+function resolveFlipper(ball, f) {
+  const ax = f.pivot[0], ay = f.pivot[1];
+  const bx = ax + f.side * f.length * Math.cos(f.angle);
+  const by = ay + f.length * Math.sin(f.angle);
+  const abx = bx - ax, aby = by - ay;
+  const abLenSq = abx * abx + aby * aby;
+  const t = abLenSq > 0 ? Math.max(0, Math.min(1, ((ball.p[0] - ax) * abx + (ball.p[1] - ay) * aby) / abLenSq)) : 0;
+  const rx = abx * t, ry = aby * t;
+  return resolvePoint(ball, ax + rx, ay + ry, BALL_RADIUS + f.radius, 0.3, -f.omega * ry, f.omega * rx);
+}
+
+const WALL_SOUND_DV_SQ = WALL_SOUND_DV * WALL_SOUND_DV;
+const ARROW_REACH_SQ = ARROW_REACH * ARROW_REACH;
+
 function collideWalls(ball) {
-  for (const w of table.walls) {
-    const [vx, vy] = ball.v;
-    if (resolve(ball, closestOnSegment(ball.p, w.a, w.b), BALL_RADIUS, 0.5)
-        && Math.hypot(ball.v[0] - vx, ball.v[1] - vy) > WALL_SOUND_DV) game.sounds.add("wall");
+  for (let i = 0; i < table.walls.length; i++) {
+    const w = table.walls[i];
+    const vx = ball.v[0], vy = ball.v[1];
+    if (resolveSegment(ball, w.a[0], w.a[1], w.b[0], w.b[1], BALL_RADIUS, 0.5)) {
+      const dvx = ball.v[0] - vx, dvy = ball.v[1] - vy;
+      if (dvx * dvx + dvy * dvy > WALL_SOUND_DV_SQ) game.sounds.add("wall");
+    }
   }
 }
 
 function collideBumpers(ball) {
-  for (const bp of table.bumpers) {
-    if (!resolve(ball, bp.c, BALL_RADIUS + bp.r, 0.9)) {
+  for (let i = 0; i < table.bumpers.length; i++) {
+    const bp = table.bumpers[i];
+    if (!resolvePoint(ball, bp.c[0], bp.c[1], BALL_RADIUS + bp.r, 0.9)) {
       ball.bumperContacts.delete(bp);
       continue;
     }
-    const n = sub(ball.p, bp.c);
-    const len = Math.hypot(n[0], n[1]);
-    const vn = dot(ball.v, n) / len;
-    if (vn < bp.kick) {
-      ball.v[0] += (bp.kick - vn) * n[0] / len;
-      ball.v[1] += (bp.kick - vn) * n[1] / len;
+    const dx = ball.p[0] - bp.c[0], dy = ball.p[1] - bp.c[1];
+    const len = Math.hypot(dx, dy);
+    if (len > 0) {
+      const nx = dx / len, ny = dy / len;
+      const vn = ball.v[0] * nx + ball.v[1] * ny;
+      if (vn < bp.kick) {
+        ball.v[0] += (bp.kick - vn) * nx;
+        ball.v[1] += (bp.kick - vn) * ny;
+      }
     }
     if (!ball.bumperContacts.has(bp)) {
       registerBumperHit(bp.points);
@@ -210,11 +239,9 @@ function collideBumpers(ball) {
 }
 
 function collideFlippers(ball) {
-  for (const f of table.flippers) {
-    const q = closestOnSegment(ball.p, f.pivot, flipperTip(f));
-    const r = sub(q, f.pivot);
-    const vs = [-f.omega * r[1], f.omega * r[0]];
-    const touching = resolve(ball, q, BALL_RADIUS + f.radius, 0.3, vs);
+  for (let i = 0; i < table.flippers.length; i++) {
+    const f = table.flippers[i];
+    const touching = resolveFlipper(ball, f);
     if (!f.pressed) ball.flipperKicks.delete(f);
     if (touching && f.side * f.omega > 0) ball.flipperKicks.add(f);
     else if (!touching && ball.flipperKicks.has(f)) {
@@ -225,8 +252,10 @@ function collideFlippers(ball) {
 }
 
 function crossArrows(ball) {
-  for (const a of table.arrows) {
-    const over = Math.hypot(ball.p[0] - a.p[0], ball.p[1] - a.p[1]) < ARROW_REACH;
+  for (let i = 0; i < table.arrows.length; i++) {
+    const a = table.arrows[i];
+    const dx = ball.p[0] - a.p[0], dy = ball.p[1] - a.p[1];
+    const over = dx * dx + dy * dy < ARROW_REACH_SQ;
     if (over && !ball.arrowContacts.has(a)) {
       a.lit = ARROW_LIT;
       ball.v[0] += a.boost * a.dir[0];
@@ -398,6 +427,8 @@ function moveFlippers(dt) {
   }
 }
 
+const prevPos = [];
+
 export function stepPhysics(dt) {
   if (!(dt > 0)) return;
   const h = dt / SUBSTEPS;
@@ -416,14 +447,20 @@ export function stepPhysics(dt) {
   for (const bp of table.bumpers) bp.lit = Math.max(0, bp.lit - dt);
   for (const a of table.arrows) a.lit = Math.max(0, a.lit - dt);
 
+  const sinTiltX = Math.sin(game.tilt[0]);
+  const sinTiltY = Math.sin(game.tilt[1]);
+  const balls = game.activeBalls;
+  const ballCount = balls.length;
+
   for (let i = 0; i < SUBSTEPS; i++) {
     moveFlippers(h);
     if (game.state === "over") continue;
-    const previousPositions = new Map();
-    for (const ball of game.activeBalls) {
-      previousPositions.set(ball, [...ball.p]);
-      ball.v[0] += TILT_GRAVITY * Math.sin(game.tilt[0]) * h;
-      ball.v[1] += (TILT_GRAVITY * Math.sin(game.tilt[1]) - GRAVITY) * h;
+    for (let b = 0; b < ballCount; b++) {
+      const ball = balls[b];
+      prevPos[b * 2] = ball.p[0];
+      prevPos[b * 2 + 1] = ball.p[1];
+      ball.v[0] += TILT_GRAVITY * sinTiltX * h;
+      ball.v[1] += (TILT_GRAVITY * sinTiltY - GRAVITY) * h;
       const speed = Math.hypot(ball.v[0], ball.v[1]);
       if (speed > MAX_SPEED) { ball.v[0] *= MAX_SPEED / speed; ball.v[1] *= MAX_SPEED / speed; }
       ball.p[0] += ball.v[0] * h;
@@ -434,13 +471,16 @@ export function stepPhysics(dt) {
       collideFlippers(ball);
       crossArrows(ball);
     }
-    collideBalls(game.activeBalls);
-    for (const ball of game.activeBalls) {
-      const [x, y] = previousPositions.get(ball);
-      const dx = ball.p[0] - x, dy = ball.p[1] - y, d = Math.hypot(dx, dy);
+    collideBalls(balls);
+    for (let b = 0; b < ballCount; b++) {
+      const ball = balls[b];
+      const dx = ball.p[0] - prevPos[b * 2], dy = ball.p[1] - prevPos[b * 2 + 1];
+      const d = Math.hypot(dx, dy);
       if (d > 1e-6) ball.rotation = multiply(rotateAxis([-dy / d, dx / d, 0], d / BALL_RADIUS), ball.rotation);
-      ball.rotation = orthonormalize(ball.rotation);
     }
+  }
+  if (game.state !== "over") {
+    for (let b = 0; b < ballCount; b++) balls[b].rotation = orthonormalize(balls[b].rotation);
   }
 
   if (game.state !== "over") {

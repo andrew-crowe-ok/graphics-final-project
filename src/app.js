@@ -12,7 +12,7 @@ import { createSecondaryView } from "./ui/secondary-view.js";
 
 export function startApp() {
   const audio = createSoundPlayer();
-  const help = createHelpDialog(audio);
+  const help = createHelpDialog(audio, () => releaseAllInputs());
   const escher = installEscherControls();
   const secondaryView = createSecondaryView();
 

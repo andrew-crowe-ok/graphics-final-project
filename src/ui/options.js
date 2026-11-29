@@ -111,8 +111,9 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
   mirrorInput.addEventListener("change", () => mirrorInput.blur());
   speedInput.addEventListener("input", () => setSpeed(speedInput.value));
   speedInput.addEventListener("change", () => speedInput.blur());
-  pauseBtn.addEventListener("click", e => { setPaused(!state.paused); e.target.blur(); });
-  panel.querySelector("#devStep").addEventListener("click", e => { stepFrame(); e.target.blur(); });
+  pauseBtn.addEventListener("click", () => { setPaused(!state.paused); pauseBtn.blur(); });
+  const stepBtn = panel.querySelector("#devStep");
+  stepBtn.addEventListener("click", () => { stepFrame(); stepBtn.blur(); });
 
   for (const dropBtn of panel.querySelectorAll("[data-drop]")) {
     dropBtn.addEventListener("click", () => {
@@ -133,6 +134,7 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
   }
 
   let fps = 60;
+  let statsElapsed = 0;
 
   return {
     state,
@@ -211,8 +213,11 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
       };
     },
     updateStats(dt, zoom) {
-      if (!state.open || (debugSection && !debugSection.open)) return;
       if (dt > 0) fps = fps * 0.9 + (1 / dt) * 0.1;
+      if (!state.open || (debugSection && !debugSection.open)) return;
+      statsElapsed += dt;
+      if (statsElapsed < 0.1) return;
+      statsElapsed = 0;
       const [x, y] = game.ball.p, [vx, vy] = game.ball.v;
       const { yaw, pitch } = getOrbitCamera();
       const mbTarget = nextMultiballTarget();

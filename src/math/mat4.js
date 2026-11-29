@@ -2,18 +2,28 @@ export function identity() {
   return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 }
 
-export function multiply(...matrices) {
-  let result = identity();
-  for (const m of matrices) {
-    const r = new Float32Array(16);
-    for (let i = 0; i < 4; i++)
-      for (let j = 0; j < 4; j++) {
-        let sum = 0;
-        for (let k = 0; k < 4; k++) sum += result[k * 4 + i] * m[j * 4 + k];
-        r[j * 4 + i] = sum;
-      }
-    result = r;
+const _mulTmp = new Float32Array(16);
+
+export function multiplyInto(out, a, b) {
+  const dst = (out === a || out === b) ? _mulTmp : out;
+  for (let j = 0; j < 16; j += 4) {
+    const b0 = b[j], b1 = b[j + 1], b2 = b[j + 2], b3 = b[j + 3];
+    dst[j]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+    dst[j + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+    dst[j + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+    dst[j + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
   }
+  if (dst !== out) out.set(dst);
+  return out;
+}
+
+export function multiply(...matrices) {
+  const count = matrices.length;
+  if (count === 0) return identity();
+  if (count === 1) return new Float32Array(matrices[0]);
+  const result = new Float32Array(16);
+  multiplyInto(result, matrices[0], matrices[1]);
+  for (let i = 2; i < count; i++) multiplyInto(result, result, matrices[i]);
   return result;
 }
 

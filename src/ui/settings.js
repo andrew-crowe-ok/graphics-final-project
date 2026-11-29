@@ -118,7 +118,7 @@ export function createSettings({ game, help, options, audio, orbitCamera, setOrb
     dragId = event.pointerId;
     lastX = event.clientX;
     lastY = event.clientY;
-    canvas.setPointerCapture(event.pointerId);
+    try { canvas.setPointerCapture(event.pointerId); } catch {}
   });
   canvas.addEventListener("pointermove", event => {
     if (event.pointerId !== dragId) return;
@@ -128,7 +128,9 @@ export function createSettings({ game, help, options, audio, orbitCamera, setOrb
   });
   const endDrag = event => {
     if (event.pointerId !== dragId) return;
-    if (canvas.hasPointerCapture(dragId)) canvas.releasePointerCapture(dragId);
+    try {
+      if (canvas.hasPointerCapture(dragId)) canvas.releasePointerCapture(dragId);
+    } catch {}
     dragId = null;
   };
   canvas.addEventListener("pointerup", endDrag);
@@ -139,17 +141,21 @@ export function createSettings({ game, help, options, audio, orbitCamera, setOrb
   function measureInsets() {
     const rects = [...document.querySelectorAll("#hud, #cameraRow, .pad, #touchLaunch, #touchTilt")]
       .map(element => element.getBoundingClientRect()).filter(rect => rect.height > 0);
-    const height = window.innerHeight;
-    const padsBeside = document.body.classList.contains("touch") && window.innerWidth > height;
+    const width = canvas.clientWidth || window.innerWidth;
+    const height = canvas.clientHeight || window.innerHeight;
+    const padsBeside = document.body.classList.contains("touch") && width > height;
     screenInsets = {
       top: Math.max(0, ...rects.filter(rect => rect.top < height / 2).map(rect => rect.bottom)),
       bottom: padsBeside ? 0 : Math.max(0, ...rects.filter(rect => rect.top >= height / 2).map(rect => height - rect.top)),
     };
   }
-  window.addEventListener("resize", () => {
+  const onViewportChange = () => {
     syncMobileControls();
     measureInsets();
-  });
+  };
+  window.addEventListener("resize", onViewportChange);
+  window.visualViewport?.addEventListener("resize", onViewportChange);
+  window.addEventListener("orientationchange", () => requestAnimationFrame(onViewportChange));
 
   function updateOptionsLabel() {
     const button = document.getElementById("optionsBtn");

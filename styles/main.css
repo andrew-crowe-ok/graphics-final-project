@@ -521,6 +521,7 @@
       position: static;
       margin: 0;
       white-space: nowrap;
+      touch-action: manipulation;
     }
 
     /* -----------------------------------------
@@ -603,6 +604,9 @@
       flex: 1;
       min-height: 0;
       overflow-y: auto;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
       padding: 14px 18px 18px;
       scrollbar-width: thin;
       scrollbar-color: rgba(var(--accent-rgb), 0.45) transparent;
@@ -759,7 +763,7 @@
       align-items: center;
       justify-content: center;
 
-      font: 700 20px system-ui, sans-serif;
+      font: 700 clamp(15px, 4.5vw, 20px) system-ui, sans-serif;
       letter-spacing: 0.08em;
       color: var(--text);
       text-shadow: 0 0 6px var(--accent);
@@ -786,10 +790,12 @@
 
     #touchLeft .pad {
       left: calc(12px + env(safe-area-inset-left));
+      max-width: calc(50vw - 72px - env(safe-area-inset-left));
     }
 
     #touchRight .pad {
       right: calc(12px + env(safe-area-inset-right));
+      max-width: calc(50vw - 72px - env(safe-area-inset-right));
     }
 
     #touchLaunch, #touchTilt {
@@ -948,6 +954,29 @@
         padding: 5px 9px;
         font-size: 11.5px;
       }
+    }
+
+    body.touch {
+      --pill-bg: rgba(2, 10, 26, 0.9);
+      --touch-bg: rgba(4, 14, 32, 0.78);
+    }
+
+    :root[data-theme="pink"] body.touch {
+      --pill-bg: rgba(24, 5, 24, 0.9);
+      --touch-bg: rgba(28, 6, 28, 0.8);
+    }
+
+    :root[data-theme="amber"] body.touch {
+      --pill-bg: rgba(26, 11, 3, 0.9);
+      --touch-bg: rgba(30, 12, 4, 0.8);
+    }
+
+    body.touch .pad,
+    body.touch #touchLaunch,
+    body.touch #touchTilt,
+    body.touch .hud-pill {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
     }
 
     body.touch #hud {

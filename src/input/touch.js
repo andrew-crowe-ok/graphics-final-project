@@ -1,9 +1,21 @@
+function safeSetCapture(element, pointerId) {
+  try {
+    element.setPointerCapture(pointerId);
+  } catch {}
+}
+
+function safeReleaseCapture(element, pointerId) {
+  try {
+    if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId);
+  } catch {}
+}
+
 function holdControl(element, onChange) {
   const fingers = new Set();
   element.addEventListener("pointerdown", event => {
     if (event.pointerType !== "touch") return;
     event.preventDefault();
-    element.setPointerCapture(event.pointerId);
+    safeSetCapture(element, event.pointerId);
     if (fingers.size === 0) {
       onChange(true);
       element.classList.add("down");
@@ -18,31 +30,33 @@ function holdControl(element, onChange) {
   };
   element.addEventListener("pointerup", release);
   element.addEventListener("pointercancel", release);
+  element.addEventListener("lostpointercapture", release);
 
   return () => {
-    for (const id of fingers) if (element.hasPointerCapture(id)) element.releasePointerCapture(id);
+    for (const id of fingers) safeReleaseCapture(element, id);
     fingers.clear();
     element.classList.remove("down");
   };
 }
 
 function tiltStickControl(element, knob, onChange) {
-  const MAX_TRAVEL = 26;
-  const INPUT_RADIUS = 32;
   const DEADZONE = 0.08;
   let activeId = null;
 
   function apply(clientX, clientY) {
     const rect = element.getBoundingClientRect();
+    const knobSize = knob.offsetWidth || rect.width * 0.46;
+    const maxTravel = Math.max(12, (rect.width - knobSize) * 0.5 - 2);
+    const inputRadius = Math.max(maxTravel, rect.width * 0.31);
     const dx = clientX - (rect.left + rect.width / 2);
     const dy = clientY - (rect.top + rect.height / 2);
     const distance = Math.hypot(dx, dy);
-    const clamped = Math.min(distance, MAX_TRAVEL);
+    const clamped = Math.min(distance, maxTravel);
     const kx = distance > 0 ? (dx / distance) * clamped : 0;
     const ky = distance > 0 ? (dy / distance) * clamped : 0;
     knob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
 
-    const raw = Math.min(1, distance / INPUT_RADIUS);
+    const raw = Math.min(1, distance / inputRadius);
     const magnitude = raw <= DEADZONE ? 0 : (raw - DEADZONE) / (1 - DEADZONE);
     const ux = distance > 0 ? (dx / distance) * magnitude : 0;
     const uy = distance > 0 ? (-dy / distance) * magnitude : 0;
@@ -51,7 +65,7 @@ function tiltStickControl(element, knob, onChange) {
 
   function reset() {
     if (activeId !== null) {
-      if (element.hasPointerCapture(activeId)) element.releasePointerCapture(activeId);
+      safeReleaseCapture(element, activeId);
       activeId = null;
     }
     element.classList.remove("down");
@@ -64,7 +78,7 @@ function tiltStickControl(element, knob, onChange) {
     event.preventDefault();
     if (activeId !== null) return;
     activeId = event.pointerId;
-    element.setPointerCapture(event.pointerId);
+    safeSetCapture(element, event.pointerId);
     element.classList.add("down");
     apply(event.clientX, event.clientY);
   });

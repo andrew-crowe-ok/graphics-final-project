@@ -10,7 +10,8 @@ const DEFAULT_MUSIC_VOLUME = 1.0;
 const DEFAULT_SFX_VOLUME = 0.8;
 
 export function createSoundPlayer() {
-  const audio = new AudioContext();
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const audio = new AudioCtx();
   const sfxGain = audio.createGain();
   sfxGain.connect(audio.destination);
   const soundBuffers = {};
@@ -75,6 +76,17 @@ export function createSoundPlayer() {
 
   window.addEventListener("keydown", resume, true);
   window.addEventListener("pointerdown", resume, true);
+  window.addEventListener("touchend", resume, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      musicStartAttempt++;
+      musicStartPending = false;
+      musicElement.pause();
+      audio.suspend().catch(() => {});
+    } else if (userActivated && !isHelpOpen()) {
+      resume();
+    }
+  });
 
   function setMusicEnabled(enabled) {
     musicEnabled = Boolean(enabled);
@@ -113,7 +125,7 @@ export function createSoundPlayer() {
 
   return {
     play(name) {
-      if (!sfxEnabled || !soundBuffers[name] || audio.currentTime - (lastPlayed[name] ?? -SOUND_GAP) < SOUND_GAP) return;
+      if (!sfxEnabled || audio.state !== "running" || !soundBuffers[name] || audio.currentTime - (lastPlayed[name] ?? -SOUND_GAP) < SOUND_GAP) return;
       lastPlayed[name] = audio.currentTime;
       const source = audio.createBufferSource();
       source.buffer = soundBuffers[name];
