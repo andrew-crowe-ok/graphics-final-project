@@ -79,135 +79,159 @@
       </div>
 
       <div class="opt-body">
-        <section class="opt-section" id="optAudioSection" aria-label="Audio">
-          <div class="opt-heading">Audio</div>
-          <div class="setting" id="musicSetting">
-            <button id="musicToggle" type="button" aria-pressed="true" title="Toggle music (M)">Music On <span class="key-hint">(M)</span></button>
-            <input id="musicVolume" type="range" min="0" max="1" step="0.01" value="0.25"
-                   aria-label="Music volume">
-            <output id="musicVolumeValue" for="musicVolume">25%</output>
-          </div>
-          <div class="setting" id="sfxSetting">
-            <button id="sfxToggle" type="button" aria-pressed="true" title="Toggle SFX (X)">SFX On <span class="key-hint">(X)</span></button>
-            <input id="sfxVolume" type="range" min="0" max="1" step="0.01" value="0.8"
-                   aria-label="SFX volume">
-            <output id="sfxVolumeValue" for="sfxVolume">80%</output>
-          </div>
-        </section>
-
-        <section class="opt-section" id="optVisualSection" aria-label="Visual">
-          <div class="opt-heading">Visual</div>
-          <div class="opt-row">
-            <span class="opt-label">Floor <kbd>F</kbd></span>
-            <div class="dev-swatches" id="devFloors">
-              <button class="active" type="button" title="Circuit (F)" style="background-image: url(textures/thumbs/circuit.png)">
-                <span>Circuit</span>
-              </button>
-              <button type="button" title="Conformal (F)" style="background-image: url(textures/thumbs/conformal.png)">
-                <span>Conformal</span>
-              </button>
-            </div>
-          </div>
-          <label class="dev-row">
-            <span class="opt-label">Mirror</span>
-            <input id="devMirror" type="range" min="0" max="1" step="0.05" value="0.25">
-            <output id="devMirrorValue">0.25</output>
-          </label>
-          <div class="opt-sublabel">Palette <kbd>K</kbd></div>
-          <div class="dev-btns" id="devPalettes" title="Cycle palette (K)">
-            <button data-palette="-1" type="button" class="active">Auto</button>
-            <button data-palette="0" type="button"><i class="swatch-dot blue"></i>Blue</button>
-            <button data-palette="1" type="button"><i class="swatch-dot pink"></i>Pink</button>
-            <button data-palette="2" type="button"><i class="swatch-dot amber"></i>Amber</button>
-          </div>
-          <div class="dev-checks">
-            <label><input id="devBloom" type="checkbox" checked><span>Bloom <kbd>B</kbd></span></label>
-            <label><input id="devTrail" type="checkbox" checked><span>Trail <kbd>T</kbd></span></label>
-            <label><input id="devShadows" type="checkbox" checked><span>Shadows <kbd>G</kbd></span></label>
-          </div>
-
-          <details id="escherControls">
-            <summary>
-              <span>Conformal Mapping</span>
-            </summary>
-
-            <div class="escherRow">
-              <label for="angle">Angle</label>
-              <input id="angle" type="range" min="-3.14" max="3.14" step="0.01" value="0.10">
-              <output>0.10</output>
+        <details class="opt-section" id="optVisualSection" aria-label="Visual" open>
+          <summary class="opt-heading">Visual</summary>
+          <div class="opt-section-body">
+            <div class="opt-field">
+              <div class="opt-field-head">
+                <span class="opt-label">Floor</span>
+                <kbd>F</kbd>
+              </div>
+              <div class="dev-swatches" id="devFloors">
+                <button class="active" type="button" title="Circuit (F)" style="background-image: url(textures/thumbs/circuit.png)">
+                  <span>Circuit</span>
+                </button>
+                <button type="button" title="Conformal (F)" style="background-image: url(textures/thumbs/conformal.png)">
+                  <span>Conformal</span>
+                </button>
+              </div>
             </div>
 
-            <div class="escherRow">
-              <label for="arms">Arms</label>
-              <input id="arms" type="range" min="0.1" max="10" step="0.1" value="4">
-              <output>4.00</output>
+            <div class="opt-field">
+              <div class="opt-field-head">
+                <span class="opt-label">Palette</span>
+                <kbd>K</kbd>
+              </div>
+              <div class="dev-btns" id="devPalettes" title="Cycle palette (K)">
+                <button data-palette="-1" type="button" class="active">Auto</button>
+                <button data-palette="0" type="button"><i class="swatch-dot blue"></i>Blue</button>
+                <button data-palette="1" type="button"><i class="swatch-dot pink"></i>Pink</button>
+                <button data-palette="2" type="button"><i class="swatch-dot amber"></i>Amber</button>
+              </div>
             </div>
 
-            <div class="escherRow">
-              <label for="strength">Strength</label>
-              <input id="strength" type="range" min="0" max="1" step="0.01" value="0.55">
-              <output>0.55</output>
+            <div class="opt-field">
+              <div class="opt-field-head">
+                <span class="opt-label">Effects</span>
+              </div>
+              <div class="dev-checks">
+                <label><input id="devBloom" type="checkbox" checked><span>Bloom <kbd>B</kbd></span></label>
+                <label><input id="devTrail" type="checkbox" checked><span>Trail <kbd>T</kbd></span></label>
+                <label><input id="devShadows" type="checkbox" checked><span>Shadows <kbd>G</kbd></span></label>
+              </div>
             </div>
 
-            <div class="escherRow">
-              <label for="repeat">Repeat</label>
-              <input id="repeat" type="range" min="1" max="15" step="0.1" value="5">
-              <output>5.00</output>
-            </div>
+            <label class="dev-row">
+              <span class="opt-label">Mirror</span>
+              <input id="devMirror" type="range" min="0" max="1" step="0.05" value="0.25">
+              <output id="devMirrorValue">0.25</output>
+            </label>
 
-            <div class="escherRow">
-              <label for="frameScale">Frame Scale</label>
-              <input id="frameScale" type="range" min="0.1" max="10" step="0.01" value="0.52">
-              <output>0.52</output>
-            </div>
+            <details id="escherControls">
+              <summary>
+                <span>Conformal Mapping</span>
+              </summary>
 
-            <div class="escherRow">
-              <label for="pivotX">Pivot X</label>
-              <input id="pivotX" type="range" min="0" max="1" step="0.01" value="0.5">
-              <output>0.50</output>
-            </div>
+              <div class="escherRow">
+                <label for="angle">Angle</label>
+                <input id="angle" type="range" min="-3.14" max="3.14" step="0.01" value="0.10">
+                <output>0.10</output>
+              </div>
 
-            <div class="escherRow">
-              <label for="pivotY">Pivot Y</label>
-              <input id="pivotY" type="range" min="0" max="1" step="0.01" value="0.5">
-              <output>0.50</output>
-            </div>
+              <div class="escherRow">
+                <label for="arms">Arms</label>
+                <input id="arms" type="range" min="0.1" max="10" step="0.1" value="4">
+                <output>4.00</output>
+              </div>
 
-            <button id="escherReset" type="button">Reset</button>
-          </details>
-        </section>
+              <div class="escherRow">
+                <label for="strength">Strength</label>
+                <input id="strength" type="range" min="0" max="1" step="0.01" value="0.55">
+                <output>0.55</output>
+              </div>
 
-        <section class="opt-section" id="optGameplaySection" aria-label="Gameplay">
-          <div class="opt-heading">Gameplay</div>
-          <label class="setting" id="difficulty">
-            <span>Difficulty</span>
-            <input id="difficultySlider" type="range" min="0" max="10" value="5">
-            <output id="difficultyValue">5</output>
-          </label>
-          <label class="setting" id="speedSetting">
-            <span>Speed</span>
-            <input id="devSpeed" type="range" min="0.25" max="2" step="0.25" value="1">
-            <output id="devSpeedValue">1.00x</output>
-          </label>
-          <div class="dev-btns">
-            <button id="devPause" type="button">Pause <span class="key-hint">(P)</span></button>
+              <div class="escherRow">
+                <label for="repeat">Repeat</label>
+                <input id="repeat" type="range" min="1" max="15" step="0.1" value="5">
+                <output>5.00</output>
+              </div>
+
+              <div class="escherRow">
+                <label for="frameScale">Frame Scale</label>
+                <input id="frameScale" type="range" min="0.1" max="10" step="0.01" value="0.52">
+                <output>0.52</output>
+              </div>
+
+              <div class="escherRow">
+                <label for="pivotX">Pivot X</label>
+                <input id="pivotX" type="range" min="0" max="1" step="0.01" value="0.5">
+                <output>0.50</output>
+              </div>
+
+              <div class="escherRow">
+                <label for="pivotY">Pivot Y</label>
+                <input id="pivotY" type="range" min="0" max="1" step="0.01" value="0.5">
+                <output>0.50</output>
+              </div>
+
+              <button id="escherReset" type="button">Reset</button>
+            </details>
           </div>
-        </section>
+        </details>
 
-        <section class="opt-section" id="optDebugSection" aria-label="Debug">
-          <div class="opt-heading">Debug</div>
-          <div class="opt-sublabel">Drop Ball</div>
-          <div class="dev-btns drop-btns">
-            <button data-drop="0" type="button" title="Drop on Level 1 (1)">L1 <span class="key-hint">(1)</span></button>
-            <button data-drop="1" type="button" title="Drop on Level 2 (2)">L2 <span class="key-hint">(2)</span></button>
-            <button data-drop="2" type="button" title="Drop on Level 3 (3)">L3 <span class="key-hint">(3)</span></button>
-            <button data-drop="plunger" type="button" title="Reset to plunger (0)">Plunger <span class="key-hint">(0)</span></button>
+        <details class="opt-section" id="optAudioSection" aria-label="Audio">
+          <summary class="opt-heading">Audio</summary>
+          <div class="opt-section-body">
+            <div class="setting" id="musicSetting">
+              <button id="musicToggle" type="button" aria-pressed="true" title="Toggle music (M)">Music On <span class="key-hint">(M)</span></button>
+              <input id="musicVolume" type="range" min="0" max="1" step="0.01" value="1"
+                     aria-label="Music volume">
+              <output id="musicVolumeValue" for="musicVolume">100%</output>
+            </div>
+            <div class="setting" id="sfxSetting">
+              <button id="sfxToggle" type="button" aria-pressed="true" title="Toggle SFX (X)">SFX On <span class="key-hint">(X)</span></button>
+              <input id="sfxVolume" type="range" min="0" max="1" step="0.01" value="0.8"
+                     aria-label="SFX volume">
+              <output id="sfxVolumeValue" for="sfxVolume">80%</output>
+            </div>
           </div>
-          <div class="dev-btns">
-            <button id="devStep" type="button">+1 Frame <span class="key-hint">(.)</span></button>
+        </details>
+
+        <details class="opt-section" id="optGameplaySection" aria-label="Gameplay">
+          <summary class="opt-heading">Gameplay</summary>
+          <div class="opt-section-body">
+            <label class="setting" id="difficulty">
+              <span>Difficulty</span>
+              <input id="difficultySlider" type="range" min="0" max="10" value="5">
+              <output id="difficultyValue">5</output>
+            </label>
+            <label class="setting" id="speedSetting">
+              <span>Speed</span>
+              <input id="devSpeed" type="range" min="0.25" max="2" step="0.25" value="1">
+              <output id="devSpeedValue">1.00x</output>
+            </label>
+            <div class="dev-btns">
+              <button id="devPause" type="button">Pause <span class="key-hint">(P)</span></button>
+            </div>
           </div>
-          <div id="devStats"></div>
-        </section>
+        </details>
+
+        <details class="opt-section" id="optDebugSection" aria-label="Debug">
+          <summary class="opt-heading">Debug</summary>
+          <div class="opt-section-body">
+            <div class="opt-sublabel">Drop Ball</div>
+            <div class="dev-btns drop-btns">
+              <button data-drop="0" type="button" title="Drop on Level 1 (1)">L1 <span class="key-hint">(1)</span></button>
+              <button data-drop="1" type="button" title="Drop on Level 2 (2)">L2 <span class="key-hint">(2)</span></button>
+              <button data-drop="2" type="button" title="Drop on Level 3 (3)">L3 <span class="key-hint">(3)</span></button>
+              <button data-drop="plunger" type="button" title="Reset to plunger (0)">Plunger <span class="key-hint">(0)</span></button>
+            </div>
+            <div class="dev-btns">
+              <button id="devStep" type="button">+1 Frame <span class="key-hint">(.)</span></button>
+            </div>
+            <div id="devStats"></div>
+          </div>
+        </details>
       </div>
     </div>
 
@@ -220,10 +244,7 @@
   <dialog id="help">
 
     <div class="help-header">
-      <div>
-        <h2>Controls</h2>
-        <p class="help-subtitle keys">Press <kbd>H</kbd> or <kbd>Esc</kbd> to return to the table</p>
-      </div>
+      <h2>Controls</h2>
       <form method="dialog">
         <button class="help-close" aria-label="Close controls">✕</button>
       </form>

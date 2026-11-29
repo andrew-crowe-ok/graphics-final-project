@@ -6,7 +6,7 @@ const SOUNDS = {
 };
 const SOUND_GAP = 0.08;
 const MUSIC_PATH = "sounds/edm.mp3";
-const DEFAULT_MUSIC_VOLUME = 0.25;
+const DEFAULT_MUSIC_VOLUME = 1.0;
 const DEFAULT_SFX_VOLUME = 0.8;
 
 export function createSoundPlayer() {

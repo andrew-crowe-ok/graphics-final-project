@@ -62,7 +62,26 @@ export function startApp() {
   });
   const updateHud = createHud(game, touchControls.sync);
 
+  const THEMES = [
+    { name: "blue", meta: "#020a1c" },
+    { name: "pink", meta: "#140314" },
+    { name: "amber", meta: "#160802" },
+  ];
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+  let activeTheme = null;
+  function syncTheme() {
+    const idx = options.state.palette >= 0
+      ? options.state.palette
+      : Math.max(0, Math.min(THEMES.length - 1, 3 - game.balls));
+    const next = THEMES[idx] ?? THEMES[0];
+    if (next.name === activeTheme) return;
+    activeTheme = next.name;
+    document.documentElement.dataset.theme = next.name;
+    if (themeColorMeta) themeColorMeta.content = next.meta;
+  }
+
   newGame();
+  syncTheme();
   updateHud();
 
   let last;
@@ -78,6 +97,7 @@ export function startApp() {
       escherParams: escher.params,
       secondaryView,
     });
+    syncTheme();
     updateHud();
     options.updateStats(dt, settings.zoom);
     requestAnimationFrame(frame);
