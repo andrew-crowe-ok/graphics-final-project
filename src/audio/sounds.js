@@ -1,16 +1,17 @@
 const SOUNDS = {
   flipper: "sounds/flipper_press.wav",
-  launch: "sounds/ball_launch.wav",
-  bumper: "sounds/ball_hits_bumper.wav",
-  wall: "sounds/ball_hits_wall.wav",
+  launch: "sounds/ball_launch2.wav",
+  bumper: "sounds/ball_hits_bumper2.mp3",
+  wall: "sounds/ball_hits_wall2.wav",
 };
 const SOUND_GAP = 0.08;
 const MUSIC_PATH = "sounds/edm.mp3";
-const DEFAULT_MUSIC_VOLUME = 0.25;
+const DEFAULT_MUSIC_VOLUME = 1.0;
 const DEFAULT_SFX_VOLUME = 0.8;
 
-export function createSoundPlayer() {
-  const audio = new AudioContext();
+export function createSoundPlayer({ isAttract = () => false, isGameOver = () => false } = {}) {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const audio = new AudioCtx();
   const sfxGain = audio.createGain();
   sfxGain.connect(audio.destination);
   const soundBuffers = {};
@@ -27,6 +28,9 @@ export function createSoundPlayer() {
   let musicStartPending = false;
   let musicStartAttempt = 0;
   let userActivated = false;
+  let autoplayBlocked = false;
+  let pausedOutside = false;
+  let musicPlaying = false;
   let isHelpOpen = () => false;
 
   function syncSfxGain() {
@@ -47,11 +51,28 @@ export function createSoundPlayer() {
 
   musicElement.addEventListener("error", () =>
     console.error(`Failed to load music ${MUSIC_PATH}:`, musicElement.error));
+  musicElement.addEventListener("play", () => {
+    if (musicElement.paused) return;
+    pausedOutside = false;
+    musicPlaying = true;
+  });
+
+  function pauseMusic() {
+    musicStartAttempt++;
+    musicStartPending = false;
+    musicPlaying = false;
+    musicElement.pause();
+  }
 
   function startMusic() {
-    if (!musicEnabled || !userActivated || musicElement.error || !musicElement.paused || musicStartPending) return;
+    if (musicPlaying && musicElement.paused && !musicStartPending && !document.hidden) {
+      musicPlaying = false;
+      pausedOutside = true;
+    }
+    if (!musicEnabled || autoplayBlocked || pausedOutside || isGameOver() || isHelpOpen() || document.hidden || musicElement.error || !musicElement.paused || musicStartPending) return;
     const attempt = ++musicStartAttempt;
     musicStartPending = true;
+    musicPlaying = true;
     musicElement.play()
       .then(() => {
         if (attempt === musicStartAttempt) musicStartPending = false;
@@ -59,14 +80,31 @@ export function createSoundPlayer() {
       .catch(error => {
         if (attempt !== musicStartAttempt) return;
         musicStartPending = false;
-        if (musicEnabled && !isHelpOpen() && error?.name !== "AbortError" && error?.name !== "NotAllowedError")
+        musicPlaying = false;
+        if (error?.name === "NotAllowedError") {
+          autoplayBlocked = true;
+          return;
+        }
+        if (musicEnabled && !isHelpOpen() && !isGameOver() && error?.name !== "AbortError")
           console.error("Could not start music:", error);
       });
+  }
+
+  function syncGameState() {
+    if (isGameOver()) {
+      if (!musicElement.paused || musicStartPending) pauseMusic();
+    } else if (!autoplayBlocked && !isHelpOpen() && !document.hidden) {
+      startMusic();
+      if (userActivated && audio.state === "suspended") {
+        audio.resume().then(startMusic).catch(() => {});
+      }
+    }
   }
 
   function resume(event) {
     if (event?.target instanceof Element && event.target.closest("#musicToggle, #sfxToggle")) return;
     userActivated = true;
+    autoplayBlocked = false;
     if (!isHelpOpen()) {
       startMusic();
       audio.resume().then(startMusic).catch(error => console.error("Could not resume audio:", error));
@@ -75,22 +113,32 @@ export function createSoundPlayer() {
 
   window.addEventListener("keydown", resume, true);
   window.addEventListener("pointerdown", resume, true);
+  window.addEventListener("touchend", resume, { capture: true, passive: true });
+  window.addEventListener("keyup", syncGameState);
+  window.addEventListener("pointerup", syncGameState);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      pauseMusic();
+      audio.suspend().catch(() => {});
+    } else if (!isHelpOpen()) {
+      if (userActivated) resume();
+      else startMusic();
+    }
+  });
 
   function setMusicEnabled(enabled) {
     musicEnabled = Boolean(enabled);
     if (musicEnabled) startMusic();
-    else {
-      musicStartAttempt++;
-      musicStartPending = false;
-      musicElement.pause();
-    }
+    else pauseMusic();
   }
 
   function toggleMusic() {
     userActivated = true;
+    autoplayBlocked = false;
     if (musicEnabled) {
       setMusicEnabled(false);
     } else {
+      pausedOutside = false;
       setMusicEnabled(true);
       audio.resume().then(startMusic).catch(error => console.error("Could not resume audio:", error));
     }
@@ -113,13 +161,14 @@ export function createSoundPlayer() {
 
   return {
     play(name) {
-      if (!sfxEnabled || !soundBuffers[name] || audio.currentTime - (lastPlayed[name] ?? -SOUND_GAP) < SOUND_GAP) return;
+      if (isAttract() || !sfxEnabled || audio.state !== "running" || !soundBuffers[name] || audio.currentTime - (lastPlayed[name] ?? -SOUND_GAP) < SOUND_GAP) return;
       lastPlayed[name] = audio.currentTime;
       const source = audio.createBufferSource();
       source.buffer = soundBuffers[name];
       source.connect(sfxGain);
       source.start();
     },
+    syncGameState,
     setMusicEnabled,
     toggleMusic,
     setMusicVolume(volume) {
@@ -133,9 +182,7 @@ export function createSoundPlayer() {
       syncSfxGain();
     },
     suspend() {
-      musicStartAttempt++;
-      musicStartPending = false;
-      musicElement.pause();
+      pauseMusic();
       audio.suspend().catch(error => console.error("Could not suspend audio:", error));
     },
     attachHelpDialog(dialog) {

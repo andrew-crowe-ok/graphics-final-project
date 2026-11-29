@@ -4,7 +4,9 @@ precision highp float;
 const int NO_MAPPING = 0, EMISSION_MAPPING = 1, FLOOR_MAPPING = 2;
 const int CIRCUIT_FLOOR = 0, CONFORMAL_FLOOR = 1;
 const int MAX_ARROWS = 32;
+const int MAX_FLOOR_SPOTS = 8;
 const float ARROW_FLASH = 8.0, ARROW_HALO = 0.6;
+const float SPOT_FLASH = 2.6, SPOT_HALO = 0.14;
 const float CONFORMAL_GAIN = 0.8;
 const float Ka = 1.6;
 const float Kd = 0.6;
@@ -29,6 +31,12 @@ uniform vec2 uScreenSize;
 uniform vec3 uFloorEmissive;
 uniform vec4 uFloorRect;
 uniform vec3 uArrows[MAX_ARROWS];
+uniform int uArrowCount;
+uniform vec4 uFloorSpots[MAX_FLOOR_SPOTS];
+uniform int uSpotCount;
+uniform float uFloorBase;
+uniform float uAmbientScale;
+uniform vec3 uGridEffect;
 uniform mat3 uView;
 
 uniform vec3 uColor;
@@ -66,8 +74,25 @@ float schlick(float F0, vec3 N, vec3 V) {
 
 float arrowGlowAt(vec2 p) {
   float glow = 0.0;
-  for (int i = 0; i < MAX_ARROWS; i++)
-    glow += uArrows[i].z * (1.0 - smoothstep(0.8, 1.0, distance(p, uArrows[i].xy)));
+  for (int i = 0; i < MAX_ARROWS; i++) {
+    if (i >= uArrowCount) break;
+    vec2 d = p - uArrows[i].xy;
+    float d2 = dot(d, d);
+    if (d2 < 1.0) glow += uArrows[i].z * (1.0 - smoothstep(0.8, 1.0, sqrt(d2)));
+  }
+  return glow;
+}
+
+float spotGlowAt(vec2 p) {
+  float glow = 0.0;
+  for (int i = 0; i < MAX_FLOOR_SPOTS; i++) {
+    if (i >= uSpotCount) break;
+    float radius = uFloorSpots[i].w;
+    vec2 d = p - uFloorSpots[i].xy;
+    float d2 = dot(d, d);
+    if (d2 < radius * radius)
+      glow += uFloorSpots[i].z * (1.0 - smoothstep(radius * 0.82, radius, sqrt(d2)));
+  }
   return glow;
 }
 
@@ -82,13 +107,19 @@ vec3 floorEmission(vec3 texel) {
   return uFloorEmissive * texel;
 }
 
+vec3 litFloorEmission(vec3 texel, vec2 p, vec3 haloColor) {
+  vec3 emission = floorEmission(texel);
+  float arrowGlow = arrowGlowAt(p);
+  float spotGlow = spotGlowAt(p);
+  return emission * (uFloorBase + ARROW_FLASH * arrowGlow + SPOT_FLASH * spotGlow)
+       + (ARROW_HALO * arrowGlow + SPOT_HALO * spotGlow) * haloColor;
+}
+
 vec3 sampleField(int idx, vec2 uv, vec2 p, float lod) {
   vec3 texel = idx == 0 ? textureLod(uFloorTex0, uv, lod).rgb
              : idx == 1 ? textureLod(uFloorTex1, uv, lod).rgb
                         : textureLod(uFloorTex2, uv, lod).rgb;
-  vec3 emission = floorEmission(texel);
-  float glow = arrowGlowAt(p);
-  return emission * (1.0 + ARROW_FLASH * glow) + ARROW_HALO * glow * uFloorEmissive;
+  return litFloorEmission(texel, p, uFloorEmissive);
 }
 
 vec3 playfield(vec3 R) {
@@ -125,6 +156,22 @@ vec3 reflection(vec2 uv) {
                + texture(uReflection, uv + vec2(h.x, -h.y)).rgb + texture(uReflection, uv - vec2(h.x, -h.y)).rgb);
 }
 
+// Steady dim grid in attract mode, beat-synced sweep during play.
+float gridEmissionMod(vec2 uv) {
+  float beatPhase = uGridEffect.x;
+  float play = uGridEffect.y;
+  float energy = uGridEffect.z;
+
+  float kick = exp(-beatPhase * 4.5);
+  float offBeat = exp(-fract(beatPhase + 0.5) * 6.0);
+  float sweepWave = 0.5 + 0.5 * sin(uv.y * 0.5 - beatPhase * 6.2831853);
+  float playMod = (0.65 + 0.3 * energy)
+                + (2.1 + 1.5 * energy) * kick * (0.4 + 0.6 * sweepWave)
+                + (0.95 + 0.85 * energy) * offBeat * sweepWave;
+
+  return mix(0.45, playMod, play);
+}
+
 void main() {
   if (dot(uClipPlane, vec4(vPosition, 1.0)) < 0.0) discard;
   vec3 N = normalize(vNormal);
@@ -133,20 +180,22 @@ void main() {
   bool inShadowMap = all(greaterThan(vShadowCoord, vec3(0.0))) && all(lessThan(vShadowCoord, vec3(1.0)));
   float shadow = inShadowMap ? smoothstep(0.3, 0.7, depthTest) : 1.0;
 
-  vec3 result = Ka * uFogColor * uColor;
+  vec3 result = Ka * uAmbientScale * uFogColor * uColor;
   result += shadow * calculateLight(0, N, V, uColor);
   result += calculateLight(1, N, V, uColor);
 
   if (uReflectivity > 0.0)
     result += schlick(uReflectivity, N, V) * environment(reflect(-V, N));
 
-  vec2 uv = uMapping == FLOOR_MAPPING ? floorUv(vTexCoord, uFloorRect) : vTexCoord;
-  vec3 texel = texture(uTexture, uv).rgb;
-  vec3 emission = uMapping == NO_MAPPING ? uEmissive : uEmissive * texel;
-  if (uMapping == FLOOR_MAPPING) {
-    emission = floorEmission(texel);
-    float glow = arrowGlowAt(mix(uFloorRect.xy, uFloorRect.zw, vTexCoord));
-    emission = emission * (1.0 + ARROW_FLASH * glow) + ARROW_HALO * glow * uEmissive;
+  vec3 emission = uEmissive;
+  if (uMapping != NO_MAPPING) {
+    vec2 uv = uMapping == FLOOR_MAPPING ? floorUv(vTexCoord, uFloorRect) : vTexCoord;
+    vec3 texel = texture(uTexture, uv).rgb;
+    if (uMapping == EMISSION_MAPPING) {
+      emission = uEmissive * texel * gridEmissionMod(uv);
+    } else {
+      emission = litFloorEmission(texel, mix(uFloorRect.xy, uFloorRect.zw, vTexCoord), uEmissive);
+    }
   }
   result += emission + uTopEmissive * smoothstep(0.7, 0.9, dot(N, uUp));
 

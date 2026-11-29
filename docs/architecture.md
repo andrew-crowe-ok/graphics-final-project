@@ -16,7 +16,7 @@ src/
     sounds.js                  # Streamed EDM loop, Web Audio SFX gain/mute controls, and playback throttling
   game/
     table.js                   # Board dimensions, tuning constants, static table geometry
-    physics.js                 # Game state, per-ball contacts, multiball and physics simulation
+    physics.js                 # Game state, combo scoring, per-ball contacts, multiball and physics simulation
   geometry/
     meshes.js                  # Procedural cube, cylinder, torus, sphere, and flipper meshes
   input/
@@ -46,7 +46,7 @@ src/
   ui/
     escher-controls.js         # Conformal mapping controls and parameter state
     help.js                    # Controls dialog behavior
-    hud.js                     # HUD score/status updates
+    hud.js                     # HUD score, combo/multiplier, and status updates
     options.js                 # Unified Options panel (Audio, Visual, Gameplay, Debug), hotkeys, and stats
     secondary-view.js          # Multiball secondary-field inset overlay and bounds
     settings.js                # Camera presets, audio/difficulty bindings, orbit/zoom, touch layout and insets
@@ -60,7 +60,7 @@ sounds/                        # Sound effects and music assets
 2. `src/main.js` dynamically imports `app.js` so shader/module load failures can be reported in the page.
 3. `app.js` creates audio and UI controllers, binds Options hotkeys, connects keyboard/touch controls to game actions, starts a new game, and schedules the frame loop.
 4. Each frame advances `game/physics.js` unless the Controls dialog is open, plays queued effects, calls `render()`, then updates HUD and Options telemetry. Audio starts the looping EDM track after a user gesture and pauses while the Controls dialog is open.
-5. `renderer.js` owns WebGL resources and orchestrates scene rendering and post-processes. It draws every active ball with the existing sphere material/reflection treatment and maintains a trail per ball. Table Cam, Corner Cam (with ball-following zoom tracking), and Ball Cam follow the lowest active ball on the main playfield; when active balls occupy different fields, a scissored secondary camera pass shows the highest upper field in a responsive inset before the shared resolve and post-processing. The floor defaults to Circuit (toggleable to Conformal), and the conformal post-process is isolated in `passes/escher.js`.
+5. `renderer.js` owns WebGL resources and orchestrates scene rendering and post-processes. It draws every active ball with the existing sphere material/reflection treatment and maintains a trail per ball. Table Cam, Corner Cam (with ball-following zoom tracking), and Ball Cam follow the lowest active ball on the main playfield; when active balls occupy different fields, a scissored secondary camera pass shows the highest upper field in a responsive inset before the shared resolve and post-processing. The floor defaults to Conformal (toggleable to Circuit), and the conformal post-process is isolated in `passes/escher.js`.
 
 ## Ownership and dependency rules
 

@@ -1,10 +1,10 @@
 import { game, nextMultiballTarget, resetBall, teleportBall } from "../game/physics.js";
-import { CIRCUIT_FLOOR, getOrbitCamera, resetRenderTracking } from "../render/renderer.js";
+import { CONFORMAL_FLOOR, getOrbitCamera, resetRenderTracking } from "../render/renderer.js";
 
 const DROP_POINTS = [[9.2, 29], [9.2, 60.8], [9.2, 72]];
 const DROP_KEYS = { Digit1: "0", Digit2: "1", Digit3: "2", Digit0: "plunger" };
 
-export function createOptions({ toggleMusic, toggleSfx, toggleEscher } = {}) {
+export function createOptions({ toggleMusic, toggleSfx } = {}) {
   const state = {
     open: false,
     speed: 1.0,
@@ -15,7 +15,7 @@ export function createOptions({ toggleMusic, toggleSfx, toggleEscher } = {}) {
     shadows: true,
     palette: -1,
     mirror: 0.25,
-    floor: CIRCUIT_FLOOR,
+    floor: CONFORMAL_FLOOR,
   };
 
   const btn = document.getElementById("optionsBtn");
@@ -24,6 +24,7 @@ export function createOptions({ toggleMusic, toggleSfx, toggleEscher } = {}) {
   const speedInput = panel.querySelector("#devSpeed");
   const speedOutput = panel.querySelector("#devSpeedValue");
   const pauseBtn = panel.querySelector("#devPause");
+  const debugSection = panel.querySelector("#optDebugSection");
   const statsEl = panel.querySelector("#devStats");
   const paletteBtns = [...panel.querySelectorAll("#devPalettes button")];
   const floorBtns = [...panel.querySelectorAll("#devFloors button")];
@@ -70,7 +71,8 @@ export function createOptions({ toggleMusic, toggleSfx, toggleEscher } = {}) {
   }
 
   function setSpeed(v) {
-    state.speed = Math.min(2, Math.max(0.05, Number(v) || 1));
+    const snapped = Math.round(Number(v) * 4) / 4;
+    state.speed = Math.min(2, Math.max(0.25, Number.isFinite(snapped) ? snapped : 1));
     speedInput.value = String(state.speed);
     speedOutput.textContent = `${state.speed.toFixed(2)}x`;
   }
@@ -101,14 +103,17 @@ export function createOptions({ toggleMusic, toggleSfx, toggleEscher } = {}) {
 
   btn.addEventListener("click", () => toggle());
   closeBtn.addEventListener("click", () => toggle(false));
+  for (const summary of panel.querySelectorAll("summary")) {
+    summary.addEventListener("click", () => summary.blur());
+  }
   floorBtns.forEach((b, i) => b.addEventListener("click", () => { setFloor(i); b.blur(); }));
   mirrorInput.addEventListener("input", () => setMirror(mirrorInput.value));
   mirrorInput.addEventListener("change", () => mirrorInput.blur());
   speedInput.addEventListener("input", () => setSpeed(speedInput.value));
   speedInput.addEventListener("change", () => speedInput.blur());
-  panel.querySelector("#devSpeedReset").addEventListener("click", e => { setSpeed(1); e.target.blur(); });
-  pauseBtn.addEventListener("click", e => { setPaused(!state.paused); e.target.blur(); });
-  panel.querySelector("#devStep").addEventListener("click", e => { stepFrame(); e.target.blur(); });
+  pauseBtn.addEventListener("click", () => { setPaused(!state.paused); pauseBtn.blur(); });
+  const stepBtn = panel.querySelector("#devStep");
+  stepBtn.addEventListener("click", () => { stepFrame(); stepBtn.blur(); });
 
   for (const dropBtn of panel.querySelectorAll("[data-drop]")) {
     dropBtn.addEventListener("click", () => {
@@ -129,6 +134,7 @@ export function createOptions({ toggleMusic, toggleSfx, toggleEscher } = {}) {
   }
 
   let fps = 60;
+  let statsElapsed = 0.1;
 
   return {
     state,
@@ -173,10 +179,6 @@ export function createOptions({ toggleMusic, toggleSfx, toggleEscher } = {}) {
         if (down) toggleEffect("shadows");
         return true;
       }
-      if (code === "KeyE") {
-        if (down) toggleEscher?.();
-        return true;
-      }
       if (code === "KeyP") {
         if (down) setPaused(!state.paused);
         return true;
@@ -211,16 +213,21 @@ export function createOptions({ toggleMusic, toggleSfx, toggleEscher } = {}) {
       };
     },
     updateStats(dt, zoom) {
-      if (!state.open) return;
       if (dt > 0) fps = fps * 0.9 + (1 / dt) * 0.1;
+      if (!state.open || (debugSection && !debugSection.open)) return;
+      statsElapsed += dt;
+      if (statsElapsed < 0.1) return;
+      statsElapsed = 0;
       const [x, y] = game.ball.p, [vx, vy] = game.ball.v;
       const { yaw, pitch } = getOrbitCamera();
       const mbTarget = nextMultiballTarget();
       const mbInfo = mbTarget === null ? "MB MAX" : `MB @${mbTarget}`;
+      const comboInfo = `Combo ${game.combo} (${game.multiplier}x, ${game.comboTimer.toFixed(1)}s)`;
       statsEl.textContent =
         `FPS ${fps.toFixed(0).padStart(3)}   Field ${game.field + 1}   ${state.paused ? "PAUSED" : `${state.speed.toFixed(2)}x`}   ${mbInfo}\n` +
         `Ball (${x.toFixed(2)}, ${y.toFixed(2)})  |v| ${Math.hypot(vx, vy).toFixed(1)}\n` +
-        `Cam  y:${yaw.toFixed(2)} p:${pitch.toFixed(2)} z:${zoom.toFixed(2)}`;
+        `Cam  y:${yaw.toFixed(2)} p:${pitch.toFixed(2)} z:${zoom.toFixed(2)}\n` +
+        `${comboInfo}`;
     },
   };
 }

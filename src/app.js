@@ -11,8 +11,11 @@ import { createSettings } from "./ui/settings.js";
 import { createSecondaryView } from "./ui/secondary-view.js";
 
 export function startApp() {
-  const audio = createSoundPlayer();
-  const help = createHelpDialog(audio);
+  const audio = createSoundPlayer({
+    isAttract: () => game.attract,
+    isGameOver: () => game.state === "over",
+  });
+  const help = createHelpDialog(audio, () => releaseAllInputs());
   const escher = installEscherControls();
   const secondaryView = createSecondaryView();
 
@@ -21,7 +24,6 @@ export function startApp() {
   const options = createOptions({
     toggleMusic: () => settings.toggleMusic(),
     toggleSfx: () => settings.toggleSfx(),
-    toggleEscher: escher.toggle,
   });
   settings = createSettings({
     game,
@@ -63,8 +65,29 @@ export function startApp() {
   });
   const updateHud = createHud(game, touchControls.sync);
 
+  const THEMES = [
+    { name: "blue", meta: "#020a1c" },
+    { name: "pink", meta: "#140314" },
+    { name: "amber", meta: "#160802" },
+  ];
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+  let activeTheme = null;
+  function syncTheme() {
+    const idx = options.state.palette >= 0
+      ? options.state.palette
+      : Math.max(0, Math.min(THEMES.length - 1, 3 - game.balls));
+    const next = THEMES[idx] ?? THEMES[0];
+    if (next.name === activeTheme) return;
+    activeTheme = next.name;
+    document.documentElement.dataset.theme = next.name;
+    if (themeColorMeta) themeColorMeta.content = next.meta;
+  }
+
   newGame();
+  audio.syncGameState();
+  syncTheme();
   updateHud();
+  settings.measureInsets();
 
   let last;
   function frame(now) {
@@ -72,6 +95,7 @@ export function startApp() {
     last = now;
     const simDt = options.stepDt(dt);
     if (!help.dialog.open) stepPhysics(simDt);
+    audio.syncGameState();
     for (const name of game.sounds) audio.play(name);
     game.sounds.clear();
     render(dt, settings.insets, settings.camera.ballCam, settings.zoom, {
@@ -79,6 +103,7 @@ export function startApp() {
       escherParams: escher.params,
       secondaryView,
     });
+    syncTheme();
     updateHud();
     options.updateStats(dt, settings.zoom);
     requestAnimationFrame(frame);

@@ -5,9 +5,13 @@ export const MAX_SPEED = 42;
 export const LAUNCH_SPEED = 26, LAUNCH_CHARGE_SPEED = 14;
 export const MULTIBALL_SCORE = 1500;
 export const MULTIBALL_RESPAWN_BASE = 3000;
-export const MULTIBALL_RESPAWN_ESCALATION = 1500;
+export const MULTIBALL_RESPAWN_ESCALATION = 1000;
+export const MULTIBALL_RESPAWN_CAP = 6000;
 export const MULTIBALL_THIRD_BALL_BONUS = 2500;
 export const MAX_ACTIVE_BALLS = 3;
+export const COMBO_TIMEOUT = 2;
+export const COMBO_STEP = 2;
+export const MAX_MULTIPLIER = 5;
 export const LANE_X = 18.4;
 export const FLIPPER_Y = 4.6;
 export const GATE_X = 9.2;
@@ -108,10 +112,11 @@ export const table = {
     ]),
     { a: [LANE_X, 0], b: [LANE_X, 28] },
     { a: [LANE_X, 0.5], b: [20, 0.5] },
-    { a: [0, 8], b: [5.4, 4.6] },
-    { a: [LANE_X, 8], b: [13.0, 4.6] },
+    { a: [0, 8], b: [5.4, 4.9] },
+    { a: [LANE_X, 8], b: [13.0, 4.9] },
     { a: [5.4, 4.6], b: [5.4, -1], hidden: true },
     { a: [13.0, 4.6], b: [13.0, -1], hidden: true },
+    { a: [0, 25.2], b: [0.6, 24.3], hidden: true },
     ...chain([[2.2, 45.2], [2.2, 59], [6.2, 63], [GATE_X - GATE_HALF, 63]]),
     ...chain([[GATE_X + GATE_HALF, 63], [12.2, 63], [16.2, 59], [16.2, 45.2]]),
     ...chain([[2.2, 72.2], [2.2, 73], ...arc(9.2, 73, 7, Math.PI, 0, 24), [16.2, 72.2]]),

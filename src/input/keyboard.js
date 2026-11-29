@@ -12,6 +12,7 @@ export function installKeyboard({
   const hasHeldKey = predicate => [...heldKeys].some(predicate);
 
   function onKey(event, down) {
+    if (down && (event.ctrlKey || event.metaKey || event.altKey)) return;
     if (down) setTouchMode(false);
     if (event.repeat) return;
     if (down) heldKeys.add(event.code);
