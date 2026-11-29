@@ -9,7 +9,7 @@ const MUSIC_PATH = "sounds/edm.mp3";
 const DEFAULT_MUSIC_VOLUME = 1.0;
 const DEFAULT_SFX_VOLUME = 0.8;
 
-export function createSoundPlayer({ isAttract = () => false } = {}) {
+export function createSoundPlayer({ isAttract = () => false, isGameOver = () => false } = {}) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   const audio = new AudioCtx();
   const sfxGain = audio.createGain();
@@ -28,6 +28,7 @@ export function createSoundPlayer({ isAttract = () => false } = {}) {
   let musicStartPending = false;
   let musicStartAttempt = 0;
   let userActivated = false;
+  let autoplayBlocked = false;
   let isHelpOpen = () => false;
 
   function syncSfxGain() {
@@ -56,7 +57,7 @@ export function createSoundPlayer({ isAttract = () => false } = {}) {
   }
 
   function startMusic() {
-    if (!musicEnabled || !userActivated || isAttract() || isHelpOpen() || document.hidden || musicElement.error || !musicElement.paused || musicStartPending) return;
+    if (!musicEnabled || autoplayBlocked || isGameOver() || isHelpOpen() || document.hidden || musicElement.error || !musicElement.paused || musicStartPending) return;
     const attempt = ++musicStartAttempt;
     musicStartPending = true;
     musicElement.play()
@@ -66,17 +67,21 @@ export function createSoundPlayer({ isAttract = () => false } = {}) {
       .catch(error => {
         if (attempt !== musicStartAttempt) return;
         musicStartPending = false;
-        if (musicEnabled && !isHelpOpen() && !isAttract() && error?.name !== "AbortError" && error?.name !== "NotAllowedError")
+        if (error?.name === "NotAllowedError") {
+          autoplayBlocked = true;
+          return;
+        }
+        if (musicEnabled && !isHelpOpen() && !isGameOver() && error?.name !== "AbortError")
           console.error("Could not start music:", error);
       });
   }
 
-  function syncAttract() {
-    if (isAttract()) {
+  function syncGameState() {
+    if (isGameOver()) {
       if (!musicElement.paused || musicStartPending) pauseMusic();
-    } else if (userActivated && !isHelpOpen() && !document.hidden) {
+    } else if (!autoplayBlocked && !isHelpOpen() && !document.hidden) {
       startMusic();
-      if (audio.state === "suspended") {
+      if (userActivated && audio.state === "suspended") {
         audio.resume().then(startMusic).catch(() => {});
       }
     }
@@ -85,8 +90,9 @@ export function createSoundPlayer({ isAttract = () => false } = {}) {
   function resume(event) {
     if (event?.target instanceof Element && event.target.closest("#musicToggle, #sfxToggle")) return;
     userActivated = true;
+    autoplayBlocked = false;
     if (!isHelpOpen()) {
-      if (!isAttract()) startMusic();
+      startMusic();
       audio.resume().then(startMusic).catch(error => console.error("Could not resume audio:", error));
     }
   }
@@ -94,14 +100,15 @@ export function createSoundPlayer({ isAttract = () => false } = {}) {
   window.addEventListener("keydown", resume, true);
   window.addEventListener("pointerdown", resume, true);
   window.addEventListener("touchend", resume, { capture: true, passive: true });
-  window.addEventListener("keyup", syncAttract);
-  window.addEventListener("pointerup", syncAttract);
+  window.addEventListener("keyup", syncGameState);
+  window.addEventListener("pointerup", syncGameState);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       pauseMusic();
       audio.suspend().catch(() => {});
-    } else if (userActivated && !isHelpOpen()) {
-      resume();
+    } else if (!isHelpOpen()) {
+      if (userActivated) resume();
+      else startMusic();
     }
   });
 
@@ -113,6 +120,7 @@ export function createSoundPlayer({ isAttract = () => false } = {}) {
 
   function toggleMusic() {
     userActivated = true;
+    autoplayBlocked = false;
     if (musicEnabled) {
       setMusicEnabled(false);
     } else {
@@ -145,7 +153,7 @@ export function createSoundPlayer({ isAttract = () => false } = {}) {
       source.connect(sfxGain);
       source.start();
     },
-    syncAttract,
+    syncGameState,
     setMusicEnabled,
     toggleMusic,
     setMusicVolume(volume) {
