@@ -121,8 +121,8 @@ const ATTRACT_LIGHT_SCALE = 0.18;
 const ATTRACT_AMBIENT_SCALE = 0.32;
 const ATTRACT_DIM_EMISSIVE = 0.16;
 const ATTRACT_FLOOR_DIM = 0.2;
-const ATTRACT_FLASH_DURATION = 0.42;
-const ATTRACT_FLASH_INTERVAL = 1 / 2.8;
+const ATTRACT_FLASH_DURATION = 0.48;
+const ATTRACT_FLASH_INTERVAL = 1 / 2.2;
 const ATTRACT_COIL_SPEED = 18.0;
 const ATTRACT_COIL_DECAY = 0.085;
 const EDM_BPM = 106;
@@ -569,7 +569,7 @@ function updateAttract(dt) {
     attract.spots[base + 3] = radius;
   }
 
-  // 1. Random bumper & flipper flashes (~3.5/sec with slight handoff overlap)
+  // 1. Random bumper & flipper flashes (~2.2/sec with slight handoff overlap)
   for (let i = attract.flashes.length - 1; i >= 0; i--) {
     const f = attract.flashes[i];
     f.age += dt;
@@ -590,7 +590,7 @@ function updateAttract(dt) {
 
   // 2. Distinct choreographed floor patterns:
   //    a) Directional runway arrow chase up the launch lane & across the top (0..13) + Field 1 center (14..20)
-  const f0Head = (attract.time * 10.5) % 18 - 1;
+  const f0Head = (attract.time * 7.0) % 18 - 1;
   for (let i = 0; i < 14; i++) {
     const behind = f0Head - i;
     if (behind >= -0.6 && behind < 3.0) {
@@ -598,7 +598,7 @@ function updateAttract(dt) {
       attract.arrows[i] = w * 0.72;
     }
   }
-  const f1Head = (attract.time * 7.0) % 11 - 1;
+  const f1Head = (attract.time * 4.6) % 11 - 1;
   for (let i = 0; i < 7; i++) {
     const behind = f1Head - i;
     if (behind >= -0.6 && behind < 2.4) {
@@ -607,13 +607,13 @@ function updateAttract(dt) {
     }
   }
 
-  //    b) Circular center target: smooth rhythmic breathing beacon (1 pulse per 4-beat EDM bar)
-  const barPhase = (attract.time * (EDM_BPM / 60) / 4) % 1;
+  //    b) Circular center target: smooth rhythmic breathing beacon (1 pulse per 6 beats)
+  const barPhase = (attract.time * (EDM_BPM / 60) / 6) % 1;
   const breath = 0.5 - 0.5 * Math.cos(barPhase * Math.PI * 2);
   addSpot(CENTER_EMBLEM[0], CENTER_EMBLEM[1], Math.pow(breath, 1.6) * 0.95, 3.0);
 
   //    c) Bottom 3 dots: orderly left -> center -> right -> center -> left ping-pong march
-  const dotPhase = (attract.time * 2.6) % 4;
+  const dotPhase = (attract.time * 1.7) % 4;
   const dotHead = dotPhase <= 2 ? dotPhase : 4 - dotPhase;
   for (let d = 0; d < BOTTOM_DOTS.length; d++) {
     const dist = Math.abs(d - dotHead);
