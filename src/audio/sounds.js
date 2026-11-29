@@ -1,7 +1,7 @@
 const SOUNDS = {
   flipper: "sounds/flipper_press.wav",
   launch: "sounds/ball_launch2.wav",
-  bumper: "sounds/ball_hits_bumper.wav",
+  bumper: "sounds/ball_hits_bumper2.mp3",
   wall: "sounds/ball_hits_wall2.wav",
 };
 const SOUND_GAP = 0.08;
