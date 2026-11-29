@@ -9,7 +9,7 @@ const MUSIC_PATH = "sounds/edm.mp3";
 const DEFAULT_MUSIC_VOLUME = 1.0;
 const DEFAULT_SFX_VOLUME = 0.8;
 
-export function createSoundPlayer() {
+export function createSoundPlayer({ isAttract = () => false } = {}) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   const audio = new AudioCtx();
   const sfxGain = audio.createGain();
@@ -49,8 +49,14 @@ export function createSoundPlayer() {
   musicElement.addEventListener("error", () =>
     console.error(`Failed to load music ${MUSIC_PATH}:`, musicElement.error));
 
+  function pauseMusic() {
+    musicStartAttempt++;
+    musicStartPending = false;
+    musicElement.pause();
+  }
+
   function startMusic() {
-    if (!musicEnabled || !userActivated || musicElement.error || !musicElement.paused || musicStartPending) return;
+    if (!musicEnabled || !userActivated || isAttract() || isHelpOpen() || document.hidden || musicElement.error || !musicElement.paused || musicStartPending) return;
     const attempt = ++musicStartAttempt;
     musicStartPending = true;
     musicElement.play()
@@ -60,16 +66,27 @@ export function createSoundPlayer() {
       .catch(error => {
         if (attempt !== musicStartAttempt) return;
         musicStartPending = false;
-        if (musicEnabled && !isHelpOpen() && error?.name !== "AbortError" && error?.name !== "NotAllowedError")
+        if (musicEnabled && !isHelpOpen() && !isAttract() && error?.name !== "AbortError" && error?.name !== "NotAllowedError")
           console.error("Could not start music:", error);
       });
+  }
+
+  function syncAttract() {
+    if (isAttract()) {
+      if (!musicElement.paused || musicStartPending) pauseMusic();
+    } else if (userActivated && !isHelpOpen() && !document.hidden) {
+      startMusic();
+      if (audio.state === "suspended") {
+        audio.resume().then(startMusic).catch(() => {});
+      }
+    }
   }
 
   function resume(event) {
     if (event?.target instanceof Element && event.target.closest("#musicToggle, #sfxToggle")) return;
     userActivated = true;
     if (!isHelpOpen()) {
-      startMusic();
+      if (!isAttract()) startMusic();
       audio.resume().then(startMusic).catch(error => console.error("Could not resume audio:", error));
     }
   }
@@ -77,11 +94,11 @@ export function createSoundPlayer() {
   window.addEventListener("keydown", resume, true);
   window.addEventListener("pointerdown", resume, true);
   window.addEventListener("touchend", resume, { capture: true, passive: true });
+  window.addEventListener("keyup", syncAttract);
+  window.addEventListener("pointerup", syncAttract);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      musicStartAttempt++;
-      musicStartPending = false;
-      musicElement.pause();
+      pauseMusic();
       audio.suspend().catch(() => {});
     } else if (userActivated && !isHelpOpen()) {
       resume();
@@ -91,11 +108,7 @@ export function createSoundPlayer() {
   function setMusicEnabled(enabled) {
     musicEnabled = Boolean(enabled);
     if (musicEnabled) startMusic();
-    else {
-      musicStartAttempt++;
-      musicStartPending = false;
-      musicElement.pause();
-    }
+    else pauseMusic();
   }
 
   function toggleMusic() {
@@ -125,13 +138,14 @@ export function createSoundPlayer() {
 
   return {
     play(name) {
-      if (!sfxEnabled || audio.state !== "running" || !soundBuffers[name] || audio.currentTime - (lastPlayed[name] ?? -SOUND_GAP) < SOUND_GAP) return;
+      if (isAttract() || !sfxEnabled || audio.state !== "running" || !soundBuffers[name] || audio.currentTime - (lastPlayed[name] ?? -SOUND_GAP) < SOUND_GAP) return;
       lastPlayed[name] = audio.currentTime;
       const source = audio.createBufferSource();
       source.buffer = soundBuffers[name];
       source.connect(sfxGain);
       source.start();
     },
+    syncAttract,
     setMusicEnabled,
     toggleMusic,
     setMusicVolume(volume) {

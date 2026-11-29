@@ -11,7 +11,7 @@ import { createSettings } from "./ui/settings.js";
 import { createSecondaryView } from "./ui/secondary-view.js";
 
 export function startApp() {
-  const audio = createSoundPlayer();
+  const audio = createSoundPlayer({ isAttract: () => game.attract });
   const help = createHelpDialog(audio, () => releaseAllInputs());
   const escher = installEscherControls();
   const secondaryView = createSecondaryView();
@@ -90,6 +90,7 @@ export function startApp() {
     last = now;
     const simDt = options.stepDt(dt);
     if (!help.dialog.open) stepPhysics(simDt);
+    audio.syncAttract();
     for (const name of game.sounds) audio.play(name);
     game.sounds.clear();
     render(dt, settings.insets, settings.camera.ballCam, settings.zoom, {

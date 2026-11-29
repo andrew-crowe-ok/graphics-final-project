@@ -153,8 +153,8 @@ const BLOCK_PROPS = BLOCKS.map(([bx0, by0, bx1, by1, h], i) => {
 
 const blockBob = {
   phase: 0,
-  speed: 0.85,
-  amp: 0.28,
+  speed: 1.05,
+  amp: 0.48,
 };
 
 const CAMERA = {
@@ -483,8 +483,8 @@ function updateGridEffect(dt) {
   gridBeat.ceilingScale = attractCeiling + (playCeiling - attractCeiling) * gridBeat.playBlend;
 
   const bobBlend = smoothFactor(0.06, dt);
-  const targetBobSpeed = game.attract ? 0.85 : 2.35 + 0.85 * gridBeat.energy;
-  const targetBobAmp = game.attract ? 0.28 : 1.15 + 0.4 * gridBeat.energy;
+  const targetBobSpeed = game.attract ? 1.05 : 1.45 + 1.75 * gridBeat.energy;
+  const targetBobAmp = game.attract ? 0.48 : 0.62 + 0.93 * gridBeat.energy;
   blockBob.speed += (targetBobSpeed - blockBob.speed) * bobBlend;
   blockBob.amp += (targetBobAmp - blockBob.amp) * bobBlend;
   blockBob.phase += dt * blockBob.speed;
