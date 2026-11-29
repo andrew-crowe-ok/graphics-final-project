@@ -20,7 +20,6 @@ export function createHud(game, syncTouchControls) {
   const mbLabelEl = document.getElementById("hudMbLabel");
   const livesEl = document.getElementById("hudLives");
   const pipEls = [...livesEl.querySelectorAll(".hud-pip")];
-  const levelEl = document.getElementById("hudLevel");
   const activeEl = document.getElementById("hudActive");
   const comboEl = document.getElementById("hudCombo");
   const comboCountEl = document.getElementById("hudComboCount");
@@ -33,7 +32,6 @@ export function createHud(game, syncTouchControls) {
     score: null,
     balls: null,
     active: null,
-    field: null,
     combo: null,
     multiplier: null,
     tier: null,
@@ -75,11 +73,6 @@ export function createHud(game, syncTouchControls) {
       prev.balls = game.balls;
       livesEl.setAttribute("aria-label", `Lives remaining: ${game.balls}`);
       pipEls.forEach((pip, i) => pip.classList.toggle("on", i < game.balls));
-    }
-
-    if (game.field !== prev.field) {
-      prev.field = game.field;
-      levelEl.textContent = `L${game.field + 1}`;
     }
 
     const activeCount = game.activeBalls.length;

@@ -42,7 +42,6 @@
             <i class="hud-pip on"></i>
           </span>
         </div>
-        <div id="hudLevel" class="hud-pill hud-level">L1</div>
         <div id="hudActive" class="hud-pill hud-active" hidden>×2</div>
       </div>
     </div>
@@ -130,13 +129,7 @@
           <details id="escherControls">
             <summary>
               <span>Conformal Mapping</span>
-              <span class="opt-badge" id="escherBadge">ON</span>
             </summary>
-
-            <label class="escher-toggle">
-              <input type="checkbox" id="escherEnabled" checked>
-              <span>Enable mapping <kbd>E</kbd></span>
-            </label>
 
             <div class="escherRow">
               <label for="angle">Angle</label>
@@ -191,13 +184,11 @@
             <input id="difficultySlider" type="range" min="0" max="10" value="5">
             <output id="difficultyValue">5</output>
           </label>
-          <div class="opt-hint" id="difficultyHint">Gate aim assist: 50%</div>
-          <div class="dev-row speed-row">
-            <span class="opt-label">Speed</span>
-            <input id="devSpeed" type="range" min="0.05" max="2" step="0.05" value="1">
+          <label class="setting" id="speedSetting">
+            <span>Speed</span>
+            <input id="devSpeed" type="range" min="0.25" max="2" step="0.25" value="1">
             <output id="devSpeedValue">1.00x</output>
-            <button id="devSpeedReset" type="button" class="mini-btn" title="Reset speed to 1x">1x</button>
-          </div>
+          </label>
           <div class="dev-btns">
             <button id="devPause" type="button">Pause <span class="key-hint">(P)</span></button>
           </div>
@@ -276,7 +267,6 @@
           <ul class="help-list">
             <li><span>Cycle floor</span><span class="key-group"><kbd>F</kbd></span></li>
             <li><span>Cycle palette</span><span class="key-group"><kbd>K</kbd></span></li>
-            <li><span>Conformal sky</span><span class="key-group"><kbd>E</kbd></span></li>
             <li><span>Bloom / Trail / Shadows</span><span class="key-group"><kbd>B</kbd><kbd>T</kbd><kbd>G</kbd></span></li>
             <li><span>Drop L1–L3 / Plunger <small>(Options open)</small></span><span class="key-group"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>0</kbd></span></li>
           </ul>

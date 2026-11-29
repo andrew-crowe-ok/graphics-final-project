@@ -573,30 +573,25 @@
     }
 
     .help-card {
-      padding: 12px 13px;
-      border-radius: 11px;
-      background: rgba(8, 22, 48, 0.62);
-      border: 1px solid rgba(80, 200, 255, 0.2);
+      padding: 13px 14px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(16, 40, 80, 0.8), rgba(9, 24, 52, 0.88));
+      border: 1px solid rgba(92, 208, 255, 0.36);
+      border-top-color: rgba(135, 226, 255, 0.48);
+      box-shadow:
+        0 6px 18px rgba(0, 4, 16, 0.48),
+        inset 0 1px 0 rgba(145, 228, 255, 0.16);
     }
 
     .help-card h3 {
       margin: 0 0 10px;
-      display: flex;
-      align-items: center;
-      gap: 7px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid rgba(80, 200, 255, 0.2);
       font: 700 10.5px/1 monospace;
       letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: #63d2ff;
-    }
-
-    .help-card h3::before {
-      content: "";
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #39c6ff;
-      box-shadow: 0 0 6px #39c6ff;
+      color: #82e0ff;
+      text-shadow: 0 0 8px rgba(57, 198, 255, 0.35);
     }
 
     .help-list {

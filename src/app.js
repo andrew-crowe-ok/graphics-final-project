@@ -21,7 +21,6 @@ export function startApp() {
   const options = createOptions({
     toggleMusic: () => settings.toggleMusic(),
     toggleSfx: () => settings.toggleSfx(),
-    toggleEscher: escher.toggle,
   });
   settings = createSettings({
     game,

@@ -56,8 +56,8 @@
   touch-action: pan-y;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 9px 10px 10px;
+  gap: 10px;
+  padding: 10px;
   scrollbar-width: thin;
   scrollbar-color: rgba(80, 200, 255, 0.45) transparent;
 }
@@ -98,29 +98,24 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 9px 10px;
-  background: var(--card-bg);
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  padding: 10px 11px;
+  background: linear-gradient(180deg, rgba(16, 40, 80, 0.8), rgba(9, 24, 52, 0.88));
+  border: 1px solid rgba(92, 208, 255, 0.36);
+  border-top-color: rgba(135, 226, 255, 0.48);
+  border-radius: 11px;
+  box-shadow:
+    0 5px 15px rgba(0, 4, 16, 0.45),
+    inset 0 1px 0 rgba(145, 228, 255, 0.16);
 }
 
 .opt-heading {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(80, 200, 255, 0.2);
   font: 700 10px/1 monospace;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--accent-soft);
-}
-
-.opt-heading::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 6px var(--accent);
+  color: #82e0ff;
+  text-shadow: 0 0 8px rgba(57, 198, 255, 0.35);
 }
 
 .opt-row {
@@ -141,12 +136,6 @@
 .opt-sublabel {
   font-size: 11px;
   color: var(--text-muted);
-}
-
-.opt-hint {
-  margin-top: -3px;
-  font: 500 10.5px/1.2 monospace;
-  color: #7bb4d4;
 }
 
 #optionsPanel kbd {
@@ -187,8 +176,9 @@ body.touch #optionsPanel kbd {
   box-shadow: none;
 }
 
-#optionsPanel #difficulty {
-  grid-template-columns: 62px minmax(0, 1fr) 3.1em;
+#optionsPanel #difficulty,
+#optionsPanel #speedSetting {
+  grid-template-columns: 62px minmax(0, 1fr) 3.4em;
 }
 
 #musicToggle, #sfxToggle {
@@ -236,30 +226,9 @@ body.touch #optionsPanel kbd {
 
 .dev-row {
   display: grid;
-  grid-template-columns: 62px minmax(0, 1fr) 3.1em;
+  grid-template-columns: 62px minmax(0, 1fr) 3.4em;
   align-items: center;
   gap: 8px;
-}
-
-.dev-row.speed-row {
-  grid-template-columns: 62px minmax(0, 1fr) 3.1em auto;
-  gap: 6px;
-}
-
-.mini-btn {
-  padding: 4px 8px;
-  font: 700 10.5px monospace;
-  color: var(--text);
-  cursor: pointer;
-  touch-action: manipulation;
-  background: var(--control-bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.mini-btn:hover {
-  border-color: var(--accent-text);
-  background: var(--control-bg-hover);
 }
 
 .dev-btns {
@@ -450,40 +419,6 @@ body.touch #optionsPanel kbd {
 #escherControls[open] summary::after { transform: rotate(90deg); }
 #escherControls summary > span:first-child { margin-right: auto; }
 
-.opt-badge {
-  padding: 2px 6px;
-  border-radius: 999px;
-  font: 700 9.5px/1.1 monospace;
-  letter-spacing: 0.08em;
-  color: var(--ink-dark);
-  background: var(--accent);
-}
-
-.opt-badge.off {
-  color: #8bb4cc;
-  background: rgba(80, 200, 255, 0.14);
-  border: 1px solid rgba(80, 200, 255, 0.28);
-}
-
-.escher-toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 9px;
-  padding: 5px 8px;
-  border-radius: 7px;
-  cursor: pointer;
-  color: var(--text);
-  font-weight: 600;
-  background: rgba(12, 28, 56, 0.72);
-  border: 1px solid rgba(80, 200, 255, 0.24);
-}
-
-.escher-toggle:has(input:checked) {
-  background: rgba(57, 198, 255, 0.16);
-  border-color: var(--border-strong);
-}
-
 .escherRow {
   display: grid;
   grid-template-columns: 74px minmax(0, 1fr) 3.1em;
@@ -512,20 +447,19 @@ body.touch #optionsPanel kbd {
   background: var(--control-bg-hover);
 }
 
-#escherEnabled {
-  accent-color: var(--accent);
-  margin: 0;
-}
-
 /* Touch adaptations for Options */
 
 body.touch #optionsPanel .setting {
   grid-template-columns: 82px minmax(0, 1fr) 3.1em;
 }
 
+body.touch #optionsPanel #difficulty,
+body.touch #optionsPanel #speedSetting {
+  grid-template-columns: 62px minmax(0, 1fr) 3.4em;
+}
+
 body.touch .dev-btns button,
-body.touch .dev-checks label,
-body.touch .mini-btn {
+body.touch .dev-checks label {
   min-height: 32px;
   font-size: 12px;
 }

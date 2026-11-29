@@ -4,7 +4,7 @@ import { CIRCUIT_FLOOR, getOrbitCamera, resetRenderTracking } from "../render/re
 const DROP_POINTS = [[9.2, 29], [9.2, 60.8], [9.2, 72]];
 const DROP_KEYS = { Digit1: "0", Digit2: "1", Digit3: "2", Digit0: "plunger" };
 
-export function createOptions({ toggleMusic, toggleSfx, toggleEscher } = {}) {
+export function createOptions({ toggleMusic, toggleSfx } = {}) {
   const state = {
     open: false,
     speed: 1.0,
@@ -70,7 +70,8 @@ export function createOptions({ toggleMusic, toggleSfx, toggleEscher } = {}) {
   }
 
   function setSpeed(v) {
-    state.speed = Math.min(2, Math.max(0.05, Number(v) || 1));
+    const snapped = Math.round(Number(v) * 4) / 4;
+    state.speed = Math.min(2, Math.max(0.25, Number.isFinite(snapped) ? snapped : 1));
     speedInput.value = String(state.speed);
     speedOutput.textContent = `${state.speed.toFixed(2)}x`;
   }
@@ -106,7 +107,6 @@ export function createOptions({ toggleMusic, toggleSfx, toggleEscher } = {}) {
   mirrorInput.addEventListener("change", () => mirrorInput.blur());
   speedInput.addEventListener("input", () => setSpeed(speedInput.value));
   speedInput.addEventListener("change", () => speedInput.blur());
-  panel.querySelector("#devSpeedReset").addEventListener("click", e => { setSpeed(1); e.target.blur(); });
   pauseBtn.addEventListener("click", e => { setPaused(!state.paused); e.target.blur(); });
   panel.querySelector("#devStep").addEventListener("click", e => { stepFrame(); e.target.blur(); });
 
@@ -171,10 +171,6 @@ export function createOptions({ toggleMusic, toggleSfx, toggleEscher } = {}) {
       }
       if (code === "KeyG") {
         if (down) toggleEffect("shadows");
-        return true;
-      }
-      if (code === "KeyE") {
-        if (down) toggleEscher?.();
         return true;
       }
       if (code === "KeyP") {

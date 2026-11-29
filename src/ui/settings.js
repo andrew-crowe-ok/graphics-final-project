@@ -48,12 +48,10 @@ export function createSettings({ game, help, options, audio, orbitCamera, setOrb
     toggleCamera();
     cameraBtn.blur();
   });
-  const difficultyHint = document.getElementById("difficultyHint");
   function syncDifficulty() {
     const level = Number(difficultySlider.value);
     game.difficulty = level / 10;
     difficultyValue.textContent = String(level);
-    if (difficultyHint) difficultyHint.textContent = `Gate aim assist: ${Math.round((1 - game.difficulty) * 100)}%`;
   }
   difficultySlider.addEventListener("input", syncDifficulty);
   difficultySlider.addEventListener("change", () => difficultySlider.blur());
