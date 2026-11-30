@@ -1185,11 +1185,16 @@ function stepSignProgress(current, target, dt) {
   return current;
 }
 
-function updateSigns(dt) {
-  signs.leftProgress = stepSignProgress(signs.leftProgress, game.state === "over" ? 1 : 0, dt);
-  signs.rightProgress = stepSignProgress(signs.rightProgress, game.attract ? 1 : 0, dt);
+function showLaunchSign() {
+  return game.attract || game.state === "ready";
+}
 
-  const targetCam = game.attract ? 1 : 0;
+function updateSigns(dt) {
+  const launchVisible = showLaunchSign();
+  signs.leftProgress = stepSignProgress(signs.leftProgress, game.state === "over" ? 1 : 0, dt);
+  signs.rightProgress = stepSignProgress(signs.rightProgress, launchVisible ? 1 : 0, dt);
+
+  const targetCam = launchVisible ? 1 : 0;
   if (attractCamProgress === null) attractCamProgress = targetCam;
   else {
     const camStep = dt / ATTRACT_CAM_TRANSITION;
@@ -1217,7 +1222,7 @@ function drawSigns() {
   setParent(IDENTITY_MAT);
   const breath = 0.5 - 0.5 * Math.cos(gridBeat.time * (EDM_BPM / 60) * Math.PI);
   const pulse = 0.84 + 0.34 * breath;
-  const chargeBoost = game.attract ? 0.45 * game.charge : 0;
+  const chargeBoost = showLaunchSign() ? 0.45 * game.charge : 0;
   drawSign(gameOverSignMesh, LEFT_SIGN_BLOCK, signs.leftProgress, MATERIALS.signGameOver, pulse);
   drawSign(
     isTouchMode ? launchMobileSignMesh : launchDesktopSignMesh,
