@@ -1419,7 +1419,7 @@ function drawSky(texture) {
 }
 
 let conformalSky = null;
-let activeSkyStyle = SKY_3D;
+let activeSkyStyle = SKY_2D;
 let shadowCleared = false;
 let envFrameCount = 0;
 let lastEnvField = -1;
@@ -1440,7 +1440,7 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   const paletteOverride = dev.palette ?? -1;
   const strength = dev.mirror ?? 0.25;
   const floorStyle = dev.floor ?? CIRCUIT_FLOOR;
-  const skyStyle = dev.sky ?? SKY_3D;
+  const skyStyle = dev.sky ?? SKY_2D;
   const conformalActive = Boolean(dev.escherParams?.enabled) && conformalSky !== null;
   activeSkyStyle = skyStyle !== SKY_GRID && conformalActive ? skyStyle : SKY_GRID;
   const simDt = dev.simDt ?? dt;

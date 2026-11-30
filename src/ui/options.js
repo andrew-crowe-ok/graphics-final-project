@@ -1,5 +1,5 @@
 import { game, nextMultiballTarget, resetBall, spawnBall, teleportBall } from "../game/physics.js";
-import { CONFORMAL_FLOOR, SKY_3D, getOrbitCamera, resetRenderTracking } from "../render/renderer.js";
+import { CONFORMAL_FLOOR, SKY_2D, getOrbitCamera, resetRenderTracking } from "../render/renderer.js";
 
 const DROP_POINTS = [[9.2, 29], [9.2, 60.8], [9.2, 72]];
 const DROP_KEYS = { Digit1: "0", Digit2: "1", Digit3: "2", Digit0: "plunger" };
@@ -16,7 +16,7 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
     palette: -1,
     mirror: 0.25,
     floor: CONFORMAL_FLOOR,
-    sky: SKY_3D,
+    sky: SKY_2D,
     inset: -1,
   };
 
