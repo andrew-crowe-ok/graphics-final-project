@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport"
-        content="width=device-width, initial-scale=1, viewport-fit=cover">
+        content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#020a1c">
   <title>Pinball</title>
 
@@ -339,15 +339,15 @@
 
   <div id="touch">
 
-    <div class="zone" id="touchLeft">
+    <div class="zone" id="touchLeft" role="button" aria-label="Left flipper">
       <div class="pad">&#9664; FLIP</div>
     </div>
 
-    <div class="zone" id="touchRight">
+    <div class="zone" id="touchRight" role="button" aria-label="Right flipper">
       <div class="pad">FLIP &#9654;</div>
     </div>
 
-    <button id="touchLaunch">LAUNCH</button>
+    <button id="touchLaunch" type="button">LAUNCH</button>
 
     <div id="touchTilt" aria-label="Tilt table">
       <span class="tilt-arrow up">&#9650;</span>
