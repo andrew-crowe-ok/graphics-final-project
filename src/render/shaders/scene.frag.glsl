@@ -14,6 +14,8 @@ const float FOG_START = 22.0, FOG_DENSITY = 0.02;
 
 in vec3 vPosition;
 in vec3 vNormal;
+in vec3 vTangent;
+in vec3 vBitangent;
 in vec2 vTexCoord;
 in vec3 vShadowCoord;
 
@@ -49,6 +51,8 @@ uniform float uMirror;
 uniform float uShade;
 
 uniform sampler2D uTexture;
+uniform sampler2D uNormalMap;
+uniform bool uNormalMapping;
 uniform sampler2D uFloorTex0;
 uniform sampler2D uFloorTex1;
 uniform sampler2D uFloorTex2;
@@ -59,6 +63,13 @@ uniform int uMapping;
 uniform int uFloorStyle;
 
 out vec4 fragColor;
+
+vec3 perturbedNormal(vec3 N) {
+  if (!uNormalMapping) return N;
+  mat3 TBN = mat3(normalize(vTangent), normalize(vBitangent), N);
+  vec3 tangentNormal = texture(uNormalMap, vTexCoord).rgb * 2.0 - 1.0;
+  return normalize(TBN * tangentNormal);
+}
 
 vec3 calculateLight(int i, vec3 N, vec3 V, vec3 color) {
   vec3 L = normalize(uLightDir[i]);
@@ -174,7 +185,7 @@ float gridEmissionMod(vec2 uv) {
 
 void main() {
   if (dot(uClipPlane, vec4(vPosition, 1.0)) < 0.0) discard;
-  vec3 N = normalize(vNormal);
+  vec3 N = perturbedNormal(normalize(vNormal));
   vec3 V = normalize(-vPosition);
   float depthTest = texture(uShadowMap, vShadowCoord);
   bool inShadowMap = all(greaterThan(vShadowCoord, vec3(0.0))) && all(lessThan(vShadowCoord, vec3(1.0)));

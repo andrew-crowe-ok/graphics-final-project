@@ -300,6 +300,10 @@ const MULTIBALL_FALLBACKS = [[9.2, 29], [9.2, 57], [9.2, 72]];
 const MULTIBALL_TINTS = [
   [0.95, 0.36, 0.06],
   [0.12, 0.92, 0.65],
+  [0.95, 0.25, 0.78],
+  [0.96, 0.78, 0.14],
+  [0.58, 0.38, 0.98],
+  [0.45, 0.96, 0.22],
 ];
 
 function segmentsIntersect(a, b, c, d) {
@@ -330,50 +334,92 @@ function isValidSpawn(p, sourcePos, field, checkCrossing = true) {
   return true;
 }
 
+function ringCandidates(anchor, radius) {
+  const diag = radius * Math.SQRT1_2;
+  return [
+    [anchor[0] + radius, anchor[1]],
+    [anchor[0] - radius, anchor[1]],
+    [anchor[0], anchor[1] - radius],
+    [anchor[0], anchor[1] + radius],
+    [anchor[0] + diag, anchor[1] - diag],
+    [anchor[0] - diag, anchor[1] - diag],
+    [anchor[0] + diag, anchor[1] + diag],
+    [anchor[0] - diag, anchor[1] + diag],
+  ];
+}
+
+function nextBallTint() {
+  const usedTints = new Set(game.activeBalls.map(b => b.tint).filter(Boolean));
+  return MULTIBALL_TINTS.find(color => !usedTints.has(color))
+    ?? MULTIBALL_TINTS[(game.activeBalls.length - 1) % MULTIBALL_TINTS.length];
+}
+
+function findSpawnPosition(source, fieldIndex) {
+  const field = FIELDS[fieldIndex];
+  const offset = BALL_RADIUS * 2.4;
+  const fallback = MULTIBALL_FALLBACKS[fieldIndex] ?? MULTIBALL_FALLBACKS[0];
+  if (source && !ballOnPlunger(source)) {
+    const speed = Math.hypot(source.v[0], source.v[1]);
+    const perpendicular = speed > 1e-8 ? [-source.v[1] / speed, source.v[0] / speed] : [1, 0];
+    const candidates = [
+      [source.p[0] + perpendicular[0] * offset, source.p[1] + perpendicular[1] * offset],
+      [source.p[0] - perpendicular[0] * offset, source.p[1] - perpendicular[1] * offset],
+      ...ringCandidates(source.p, offset),
+    ];
+    const hit = candidates.find(p => isValidSpawn(p, source.p, field, true));
+    if (hit) return hit;
+  }
+  const sourcePos = source ? source.p : fallback;
+  const fallbackCandidates = [
+    fallback,
+    ...ringCandidates(fallback, offset),
+    ...ringCandidates(fallback, offset * 2),
+    ...ringCandidates(fallback, offset * 3),
+  ];
+  return fallbackCandidates.find(p => isValidSpawn(p, sourcePos, field, false)) ?? [...fallback];
+}
+
+function spawnExtraBall(source, { advanceProgression = true, fieldIndex = null } = {}) {
+  const targetField = fieldIndex ?? (source && !ballOnPlunger(source) ? fieldIndexForY(source.p[1]) : game.field);
+  const position = findSpawnPosition(fieldIndex === null ? source : null, targetField);
+  const speed = source && !ballOnPlunger(source) ? Math.hypot(source.v[0], source.v[1]) : 0;
+  let velocity;
+  if (speed > 1e-8) {
+    const angle = (source.v[0] < 0 ? -1 : 1) * 0.35;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    velocity = [source.v[0] * cos - source.v[1] * sin, source.v[0] * sin + source.v[1] * cos];
+  } else {
+    const dir = game.activeBalls.length % 2 === 0 ? 1 : -1;
+    velocity = [dir * 10, 12];
+  }
+  game.activeBalls.push(createBall(position, velocity, nextBallTint()));
+  if (advanceProgression) {
+    game.multiballCandidate = null;
+    game.multiballsEarned++;
+    game.multiballFloorScore = game.score;
+    game.nextMultiballScore = game.score + nextRespawnGap();
+  }
+  game.multiballNotice = 3;
+  game.sounds.add("bumper");
+}
+
 function addMultiball() {
   const source = game.activeBalls.includes(game.multiballCandidate)
     ? game.multiballCandidate
     : game.activeBalls[0];
   if (!source) return;
+  spawnExtraBall(source, { advanceProgression: true });
+}
 
-  const fieldIndex = fieldIndexForY(source.p[1]);
-  const field = FIELDS[fieldIndex];
-  const speed = Math.hypot(source.v[0], source.v[1]);
-  const perpendicular = speed > 1e-8
-    ? [-source.v[1] / speed, source.v[0] / speed]
-    : [1, 0];
-  const offset = BALL_RADIUS * 2.4;
-  const diag = offset * Math.SQRT1_2;
-  const candidates = [
-    [source.p[0] + perpendicular[0] * offset, source.p[1] + perpendicular[1] * offset],
-    [source.p[0] - perpendicular[0] * offset, source.p[1] - perpendicular[1] * offset],
-    [source.p[0] + offset, source.p[1]],
-    [source.p[0] - offset, source.p[1]],
-    [source.p[0], source.p[1] - offset],
-    [source.p[0], source.p[1] + offset],
-    [source.p[0] + diag, source.p[1] - diag],
-    [source.p[0] - diag, source.p[1] - diag],
-    [source.p[0] + diag, source.p[1] + diag],
-    [source.p[0] - diag, source.p[1] + diag],
-  ];
-  const fallback = MULTIBALL_FALLBACKS[fieldIndex] ?? MULTIBALL_FALLBACKS[0];
-  const position = candidates.find(p => isValidSpawn(p, source.p, field, true))
-    ?? (isValidSpawn(fallback, source.p, field, false) ? [...fallback] : [...MULTIBALL_FALLBACKS[0]]);
-  const direction = source.v[0] < 0 ? -1 : 1;
-  const angle = direction * 0.35;
-  const cos = Math.cos(angle), sin = Math.sin(angle);
-  const usedTints = new Set(game.activeBalls.map(b => b.tint).filter(Boolean));
-  const tint = MULTIBALL_TINTS.find(color => !usedTints.has(color)) ?? MULTIBALL_TINTS[0];
-  const ball = createBall(position, speed > 1e-8
-    ? [source.v[0] * cos - source.v[1] * sin, source.v[0] * sin + source.v[1] * cos]
-    : [12, 12], tint);
-  game.activeBalls.push(ball);
-  game.multiballCandidate = null;
-  game.multiballsEarned++;
-  game.multiballFloorScore = game.score;
-  game.nextMultiballScore = game.score + nextRespawnGap();
-  game.multiballNotice = 3;
-  game.sounds.add("bumper");
+export function spawnBall(fieldIndex = null) {
+  if (game.state === "over" || game.balls <= 0) newGame();
+  const source = game.activeBalls[0] ?? null;
+  spawnExtraBall(source, { advanceProgression: false, fieldIndex });
+  game.charging = false;
+  game.charge = 0;
+  game.attract = false;
+  game.state = "play";
+  return true;
 }
 
 function isClear(p, v, goalY) {

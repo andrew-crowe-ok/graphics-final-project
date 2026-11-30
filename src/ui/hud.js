@@ -107,8 +107,11 @@ export function createHud(game, syncTouchControls) {
       multiballEl.hidden = !showMultiball;
     }
 
-    const status = game.state === "over" ? (touch ? "GAME OVER · TAP LAUNCH" : "GAME OVER · PRESS SPACE")
-      : game.state === "ready" ? (touch ? "HOLD LAUNCH" : "HOLD SPACE TO LAUNCH") : "";
+    const status = game.state === "over"
+      ? (touch ? "GAME OVER · TAP LAUNCH" : "GAME OVER · PRESS SPACE")
+      : game.state === "ready"
+        ? (touch ? "HOLD LAUNCH" : "HOLD SPACE TO LAUNCH")
+        : "";
     const isOver = game.state === "over";
     if (status !== prev.status || isOver !== prev.statusOver) {
       prev.status = status;

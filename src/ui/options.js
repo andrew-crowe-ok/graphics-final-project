@@ -1,5 +1,5 @@
-import { game, nextMultiballTarget, resetBall, teleportBall } from "../game/physics.js";
-import { CONFORMAL_FLOOR, getOrbitCamera, resetRenderTracking } from "../render/renderer.js";
+import { game, nextMultiballTarget, resetBall, spawnBall, teleportBall } from "../game/physics.js";
+import { CONFORMAL_FLOOR, SKY_2D, getOrbitCamera, resetRenderTracking } from "../render/renderer.js";
 
 const DROP_POINTS = [[9.2, 29], [9.2, 60.8], [9.2, 72]];
 const DROP_KEYS = { Digit1: "0", Digit2: "1", Digit3: "2", Digit0: "plunger" };
@@ -16,6 +16,8 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
     palette: -1,
     mirror: 0.25,
     floor: CONFORMAL_FLOOR,
+    sky: SKY_2D,
+    inset: -1,
   };
 
   const btn = document.getElementById("optionsBtn");
@@ -28,6 +30,9 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
   const statsEl = panel.querySelector("#devStats");
   const paletteBtns = [...panel.querySelectorAll("#devPalettes button")];
   const floorBtns = [...panel.querySelectorAll("#devFloors button")];
+  const skyBtns = [...panel.querySelectorAll("#devSkyModes button")];
+  const insetBtns = [...panel.querySelectorAll("#devInsetModes button")];
+  const spawnBtn = panel.querySelector("#devSpawnBall");
   const mirrorInput = panel.querySelector("#devMirror");
   const mirrorOutput = panel.querySelector("#devMirrorValue");
   const checkInputs = {
@@ -39,6 +44,16 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
   function setFloor(i) {
     state.floor = i;
     floorBtns.forEach((b, k) => b.classList.toggle("active", k === i));
+  }
+
+  function setSky(value) {
+    state.sky = Number(value);
+    for (const b of skyBtns) b.classList.toggle("active", Number(b.dataset.sky) === state.sky);
+  }
+
+  function setInset(value) {
+    state.inset = Number(value);
+    for (const b of insetBtns) b.classList.toggle("active", Number(b.dataset.inset) === state.inset);
   }
 
   function setPalette(value) {
@@ -129,6 +144,24 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
     });
   }
 
+  for (const sBtn of skyBtns) {
+    sBtn.addEventListener("click", () => {
+      setSky(sBtn.dataset.sky);
+      sBtn.blur();
+    });
+  }
+
+  spawnBtn.addEventListener("click", () => {
+    spawnBall();
+    spawnBtn.blur();
+  });
+  for (const iBtn of insetBtns) {
+    iBtn.addEventListener("click", () => {
+      setInset(iBtn.dataset.inset);
+      iBtn.blur();
+    });
+  }
+
   for (const [key, el] of Object.entries(checkInputs)) {
     el.addEventListener("change", () => { state[key] = el.checked; el.blur(); });
   }
@@ -209,6 +242,8 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
         palette: state.palette,
         mirror: state.mirror,
         floor: state.floor,
+        sky: state.sky,
+        inset: state.inset,
         simDt,
       };
     },
@@ -224,8 +259,8 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
       const mbInfo = mbTarget === null ? "MB MAX" : `MB @${mbTarget}`;
       const comboInfo = `Combo ${game.combo} (${game.multiplier}x, ${game.comboTimer.toFixed(1)}s)`;
       statsEl.textContent =
-        `FPS ${fps.toFixed(0).padStart(3)}   Field ${game.field + 1}   ${state.paused ? "PAUSED" : `${state.speed.toFixed(2)}x`}   ${mbInfo}\n` +
-        `Ball (${x.toFixed(2)}, ${y.toFixed(2)})  |v| ${Math.hypot(vx, vy).toFixed(1)}\n` +
+        `FPS ${fps.toFixed(0).padStart(3)}   Field ${game.field + 1}   Balls ${game.activeBalls.length}   ${mbInfo}\n` +
+        `Ball (${x.toFixed(2)}, ${y.toFixed(2)})  |v| ${Math.hypot(vx, vy).toFixed(1)}   ${state.paused ? "PAUSED" : `${state.speed.toFixed(2)}x`}\n` +
         `Cam  y:${yaw.toFixed(2)} p:${pitch.toFixed(2)} z:${zoom.toFixed(2)}\n` +
         `${comboInfo}`;
     },

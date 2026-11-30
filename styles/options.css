@@ -349,6 +349,10 @@ body.touch #optionsPanel kbd {
   width: 100%;
 }
 
+#devSkyModes {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .dev-swatches button {
   position: relative;
   height: 44px;

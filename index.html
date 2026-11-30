@@ -55,9 +55,10 @@
         <span class="hud-combo-bar"><i id="hudComboFill" class="hud-combo-fill"></i></span>
       </div>
       <div id="hudMultiball" class="hud-mb-banner" hidden>MULTIBALL!</div>
-      <div id="hudStatus" class="hud-status" hidden></div>
     </div>
   </div>
+
+  <div id="hudStatus" class="hud-status" aria-live="polite" hidden></div>
 
   <!-- =======================================
        RIGHT-SIDE CONTROL DOCK
@@ -92,6 +93,23 @@
                 </button>
                 <button class="active" type="button" title="Conformal (F)" style="background-image: url(textures/thumbs/conformal.png)">
                   <span>Conformal</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="opt-field">
+              <div class="opt-field-head">
+                <span class="opt-label">Sky</span>
+              </div>
+              <div class="dev-swatches" id="devSkyModes">
+                <button data-sky="0" type="button" title="Grid sky" style="background-image: url(textures/thumbs/sky-grid.png)">
+                  <span>Grid</span>
+                </button>
+                <button data-sky="1" type="button" class="active" title="2D conformal sky" style="background-image: url(textures/thumbs/sky-2d.png)">
+                  <span>2D</span>
+                </button>
+                <button data-sky="2" type="button" title="3D conformal sky" style="background-image: url(textures/thumbs/sky-3d.png)">
+                  <span>3D</span>
                 </button>
               </div>
             </div>
@@ -224,6 +242,17 @@
               <button data-drop="1" type="button" title="Drop on Level 2 (2)">L2 <span class="key-hint">(2)</span></button>
               <button data-drop="2" type="button" title="Drop on Level 3 (3)">L3 <span class="key-hint">(3)</span></button>
               <button data-drop="plunger" type="button" title="Reset to plunger (0)">Plunger <span class="key-hint">(0)</span></button>
+            </div>
+            <div class="opt-sublabel">Multiball</div>
+            <div class="dev-btns">
+              <button id="devSpawnBall" type="button" title="Spawn an extra ball">+ Spawn Ball</button>
+            </div>
+            <div class="opt-sublabel">Inset Preview</div>
+            <div class="dev-btns" id="devInsetModes">
+              <button data-inset="-1" type="button" class="active">Auto</button>
+              <button data-inset="0" type="button">B1</button>
+              <button data-inset="1" type="button">B2</button>
+              <button data-inset="2" type="button">B3</button>
             </div>
             <div class="dev-btns">
               <button id="devStep" type="button">+1 Frame <span class="key-hint">(.)</span></button>
