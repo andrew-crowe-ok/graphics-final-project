@@ -359,33 +359,8 @@
       animation: hudMbPulse 700ms ease-in-out infinite alternate;
     }
 
-    .hud-status {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 4;
-      pointer-events: none;
-      white-space: nowrap;
-      text-align: center;
-      font-family: monospace;
-      font-size: clamp(14px, 4.4vw, 56px);
-      font-weight: 700;
-      line-height: 1.1;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      color: var(--accent-text);
-      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95), 0 0 18px rgba(var(--accent-rgb), 0.75);
-    }
-
-    .hud-status.is-over {
-      color: #ff9ec7;
-      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95), 0 0 18px rgba(255, 79, 160, 0.8);
-    }
-
     .hud-combo[hidden],
-    .hud-mb-banner[hidden],
-    .hud-status[hidden] {
+    .hud-mb-banner[hidden] {
       display: none;
     }
 
