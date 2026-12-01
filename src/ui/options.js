@@ -3,6 +3,7 @@ import { CONFORMAL_FLOOR, SKY_2D, getOrbitCamera, resetRenderTracking } from "..
 
 const DROP_POINTS = [[9.2, 29], [9.2, 60.8], [9.2, 72]];
 const DROP_KEYS = { Digit1: "0", Digit2: "1", Digit3: "2", Digit0: "plunger" };
+const INSET_KEYS = { Digit1: 0, Digit2: 1, Digit3: 2, Digit0: -1 };
 
 export function createOptions({ toggleMusic, toggleSfx } = {}) {
   const state = {
@@ -175,7 +176,7 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
     setSpeed,
     setPaused,
     teleport,
-    handleKey(code, down) {
+    handleKey(code, down, shiftKey = false, key = "") {
       if (code === "KeyO" || code === "Backquote") {
         if (down) toggle();
         return true;
@@ -220,7 +221,15 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
         if (down) stepFrame();
         return true;
       }
-      if (state.open && code in DROP_KEYS) {
+      if (code === "Equal" || code === "NumpadAdd" || key === "+") {
+        if (down) spawnBall();
+        return true;
+      }
+      if (shiftKey && code in INSET_KEYS) {
+        if (down) setInset(INSET_KEYS[code]);
+        return true;
+      }
+      if (state.open && !shiftKey && code in DROP_KEYS) {
         if (down) teleport(DROP_KEYS[code]);
         return true;
       }
