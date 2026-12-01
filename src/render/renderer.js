@@ -483,6 +483,8 @@ const attract = {
   bumpers: new Float32Array(table.bumpers.length),
   flippers: new Float32Array(table.flippers.length),
   arrows: new Float32Array(table.arrows.length),
+  coilsActive: false,
+  coilTime: 0,
   coils: new Float32Array(COIL_RINGS),
   spots: new Float32Array(MAX_FLOOR_SPOTS * 4),
   spotCount: 0,
@@ -562,9 +564,13 @@ function resetAttractState() {
   attract.bumpers.fill(0);
   attract.flippers.fill(0);
   attract.arrows.fill(0);
-  attract.coils.fill(0);
   attract.spots.fill(0);
   attract.spotCount = 0;
+}
+
+function resetAttractCoils() {
+  attract.coilTime = 0;
+  attract.coils.fill(0);
 }
 
 function addAttractSpot(x, y, intensity, radius) {
@@ -653,6 +659,21 @@ function updateAttract(dt) {
       addAttractSpot(BOTTOM_DOTS[d][0], BOTTOM_DOTS[d][1], Math.pow(w, 1.8) * 1.15, 0.6);
     }
   }
+}
+
+function updateAttractCoils(dt) {
+  if (!showPlungerAttract()) {
+    if (attract.coilsActive) {
+      attract.coilsActive = false;
+      resetAttractCoils();
+    }
+    return;
+  }
+  if (!attract.coilsActive) {
+    attract.coilsActive = true;
+    resetAttractCoils();
+  }
+  attract.coilTime += dt;
 
   // Plunger coil wave
   const span = COIL_RINGS - 1;
@@ -662,7 +683,7 @@ function updateAttract(dt) {
     if (attract.coils[i] < 0.01) attract.coils[i] = 0;
   }
   const steps = Math.max(1, Math.ceil(dt * ATTRACT_COIL_SPEED * 2));
-  const startTime = attract.time - dt;
+  const startTime = attract.coilTime - dt;
   for (let s = 1; s <= steps; s++) {
     const t = startTime + (dt * s) / steps;
     const phase = (t * ATTRACT_COIL_SPEED) % (span * 2);
@@ -1129,7 +1150,7 @@ function drawFlipper(f, i) {
 function drawPlunger() {
   const flash = 3 * game.launch / LAUNCH_FLASH;
   for (let i = 0; i < COIL_RINGS; i++) {
-    const boost = game.attract && !game.charging
+    const boost = showPlungerAttract()
       ? attractCoilBoost(i)
       : 0.04 + 0.5 * clamp(game.charge * COIL_RINGS - i, 0, 1) + flash;
     draw(torusMesh, STATIC_COILS[i], MATERIALS.coil, boost);
@@ -1187,6 +1208,10 @@ function stepSignProgress(current, target, dt) {
 
 function showLaunchSign() {
   return game.attract || game.state === "ready";
+}
+
+function showPlungerAttract() {
+  return showLaunchSign() && !game.charging;
 }
 
 function updateSigns(dt) {
@@ -1578,6 +1603,7 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   if (secondaryField === null || !insetViewport) secondaryCameraRect = null;
   updatePalette(dt, paletteOverride);
   updateAttract(dt);
+  updateAttractCoils(dt);
   updateGridEffect(dt);
   updateSigns(dt);
   updateTrail(simDt);
