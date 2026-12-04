@@ -1,7 +1,7 @@
 #version 300 es
 precision highp float;
 
-// Precomputed weights for a 9-sample Gaussian blur
+// precomputed weights for 4-1-4 kernel
 
 const float WEIGHTS[5] = float[5](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216); 
 in vec2 vUv;
@@ -17,6 +17,7 @@ vec3 bright(vec2 uv) {
 }
 
 void main() {
+  // convolve  
   vec3 sum = WEIGHTS[0] * bright(vUv);
   for (int i = 1; i < 5; i++)
     sum += WEIGHTS[i] * (bright(vUv + float(i) * uStep) + bright(vUv - float(i) * uStep));

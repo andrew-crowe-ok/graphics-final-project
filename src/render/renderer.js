@@ -108,8 +108,14 @@ const CUBE_FACES = [
   { dir: [0, -1, 0], up: [0, 0, -1] },
   { dir: [0, 0, 1], up: [0, -1, 0] },
 ];
-const BLOOM_LEVELS = 4, BLOOM_THRESHOLD = 1.0;
-const TRAIL_LENGTH = 40, TRAIL_WIDTH = 0.4;
+// How many resolution levels while blooming 
+const BLOOM_LEVELS = 4;
+// At least this brightness for bloom (HDR)
+const BLOOM_THRESHOLD = 1.0;
+// How many positions/times to store
+const TRAIL_LENGTH = 40;
+// Train's width
+const TRAIL_WIDTH = 0.4;
 
 const CABINET = {
   rim: 1.2,
@@ -325,8 +331,13 @@ function createRenderbuffer() {
 }
 
 const sceneTarget = createTarget();
+
+
+// 
 const bloomLevels = [];
-for (let i = 0; i < BLOOM_LEVELS; i++) bloomLevels.push({ temp: createTarget(), blur: createTarget() });
+for (let i = 0; i < BLOOM_LEVELS; i++) 
+    // We are doing a pyramid for the bloom: temp stores the 1d horz gaussian result, which is passed to blur for 1d vert gaussian, which is passed to the next smaller level
+    bloomLevels.push({ temp: createTarget(), blur: createTarget() });
 
 const colorRenderbuffer = createRenderbuffer();
 const depthRenderbuffer = createRenderbuffer();
@@ -370,33 +381,36 @@ function sizeTarget(target, w, h) {
 }
 
 function allocateMsaaBuffers(w, h) {
-  gl.bindRenderbuffer(gl.RENDERBUFFER, colorRenderbuffer);
+   // if the sample count is more than zero, use msaa, otherwise use regular ol' renderbuffer
+  gl.bindRenderbuffer(gl.RENDERBUFFER, colorRenderbuffer); // where we will store the samples' colors
   if (samples > 0) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, HDR_INTERNAL_FORMAT, w, h);
-  else gl.renderbufferStorage(gl.RENDERBUFFER, HDR_INTERNAL_FORMAT, w, h);
+  else gl.renderbufferStorage(gl.RENDERBUFFER, HDR_INTERNAL_FORMAT, w, h);  // no msaa
   gl.bindRenderbuffer(gl.RENDERBUFFER, depthRenderbuffer);
   if (samples > 0) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, w, h);
   else gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
 }
 
 function resizeTargets(w, h) {
-  allocateMsaaBuffers(w, h);
+  allocateMsaaBuffers(w, h);    // anti-alisasing (muultisample)
   gl.bindFramebuffer(gl.FRAMEBUFFER, msaaFramebuffer);
   if (samples > 0 && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
     samples = 0;
     allocateMsaaBuffers(w, h);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  sizeTarget(reflectionTarget, Math.max(1, w >> 1), Math.max(1, h >> 1));
+  sizeTarget(reflectionTarget, Math.max(1, w >> 1), Math.max(1, h >> 1));   // divide by 2
   gl.bindRenderbuffer(gl.RENDERBUFFER, reflectionDepth);
   gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, reflectionTarget.width, reflectionTarget.height);
   sizeTarget(sceneTarget, w, h);
+  // pyramid: blur each size, and pass that blur down to the next half size ... repeat
   bloomLevels.forEach((level, i) => {
-    const lw = Math.max(1, w >> (i + 1)), lh = Math.max(1, h >> (i + 1));
-    sizeTarget(level.temp, lw, lh);
-    sizeTarget(level.blur, lw, lh);
+    const lw = Math.max(1, w >> (i + 1)), lh = Math.max(1, h >> (i + 1));   // divide by 2
+    sizeTarget(level.temp, lw, lh); // 1d horz gaus
+    sizeTarget(level.blur, lw, lh); // 1d vert gaus
   });
 }
 
+// resolve the multisample average and "blit" (copy the pixels into the scene buffer) 
 function resolveScene() {
   const w = canvas.width, h = canvas.height;
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, msaaFramebuffer);
@@ -1415,13 +1429,13 @@ function drawTrailPoints(trail, projection) {
   for (let i = 0; i < trail.length; i++) {
     const [x, y] = trail[i];
     const [ax, ay] = trail[Math.max(i - 1, 0)], [bx, by] = trail[Math.min(i + 1, trail.length - 1)];
-    const len = Math.hypot(ax - bx, ay - by) || 1;
-    const age = i / (TRAIL_LENGTH - 1), w = TRAIL_WIDTH * (1 - age);
-    const nx = -(ay - by) / len * w, ny = (ax - bx) / len * w;
+    const len = Math.hypot(ax - bx, ay - by) || 1; // len between point A and point B; or 1 for whern ball stands still
+    const age = i / (TRAIL_LENGTH - 1), w = TRAIL_WIDTH * (1 - age);  // width decreases by age and fade increases with age
+    const nx = -(ay - by) / len * w, ny = (ax - bx) / len * w;    // rotate 90 deg
     const pOff = i * 6;
     trailPositions[pOff] = x + nx; trailPositions[pOff + 1] = y + ny; trailPositions[pOff + 2] = BALL_RADIUS;
     trailPositions[pOff + 3] = x - nx; trailPositions[pOff + 4] = y - ny; trailPositions[pOff + 5] = BALL_RADIUS;
-    const tOff = i * 4;
+    const tOff = i * 4; // 4 floats per i
     trailTexCoords[tOff] = age; trailTexCoords[tOff + 1] = 1;
     trailTexCoords[tOff + 2] = age; trailTexCoords[tOff + 3] = -1;
   }
@@ -1448,6 +1462,7 @@ function drawTrail(projection) {
 }
 
 function blurPass(source, target, step, threshold) {
+  // the same step on smaller texture sizes have a greater blur spread  
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   gl.viewport(0, 0, target.width, target.height);
   gl.bindTexture(gl.TEXTURE_2D, source.texture);
@@ -1461,8 +1476,8 @@ function drawBloom() {
   gl.activeTexture(gl.TEXTURE0);
   let source = sceneTarget, threshold = BLOOM_THRESHOLD;
   for (const level of bloomLevels) {
-    blurPass(source, level.temp, [1 / level.temp.width, 0], threshold);
-    blurPass(level.temp, level.blur, [0, 1 / level.blur.height], 0);
+    blurPass(source, level.temp, [1 / level.temp.width, 0], threshold); // step 1/width horz
+    blurPass(level.temp, level.blur, [0, 1 / level.blur.height], 0);  
     source = level.blur;
     threshold = 0;
   }
@@ -1743,7 +1758,7 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   setView(camera, NO_CLIP);
 
-  drawConfiguredSky(projection);
+  drawConfiguredSky(projection);  
 
   drawScene();
   drawWorld();
