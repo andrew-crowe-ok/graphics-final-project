@@ -13,7 +13,10 @@ uniform float uThreshold;
 out vec4 fragColor;
 
 vec3 bright(vec2 uv) {
-  return max(texture(uImage, uv).rgb - uThreshold, 0.0);
+  vec3 c = texture(uImage, uv).rgb;
+  c = mix(c, vec3(0.0), isnan(c));
+  c = clamp(c, 0.0, 200.0);
+  return max(c - uThreshold, 0.0);
 }
 
 void main() {

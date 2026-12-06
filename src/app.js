@@ -1,7 +1,10 @@
 import { createSoundPlayer } from "./audio/sounds.js";
 import { installKeyboard } from "./input/keyboard.js";
 import { installTouchControls } from "./input/touch.js";
-import { game, newGame, setFlipper, setPlunger, setTilt, setTiltStick, stepPhysics } from "./game/physics.js";
+import {
+  currentLevelConfig, game, newGame, setFlipper,
+  setPlunger, setTilt, setTiltStick, stepPhysics,
+} from "./game/physics.js";
 import { orbitCamera, render, setOrbitCamera } from "./render/renderer.js";
 import { createHelpDialog } from "./ui/help.js";
 import { createHud } from "./ui/hud.js";
@@ -34,12 +37,15 @@ export function startApp() {
     setOrbitCamera,
     resetTilt: () => touchControls?.resetTilt(),
   });
+  options.setOnViewField(() => settings.exitBallCam());
   touchControls = installTouchControls({
     game,
     setFlipper,
     setPlunger,
     setTiltStick,
     setTouchMode: settings.setTouchMode,
+    getViewField: () => options.state.viewField,
+    setViewField: value => options.setViewField(value),
   });
 
   function releaseAllInputs() {
@@ -63,7 +69,7 @@ export function startApp() {
     options,
     releaseAllInputs,
   });
-  const updateHud = createHud(game, touchControls.sync);
+  const updateHud = createHud(game, touchControls.sync, () => newGame());
 
   const THEMES = [
     { name: "blue", meta: "#020a1c" },
@@ -75,7 +81,9 @@ export function startApp() {
   function syncTheme() {
     const idx = options.state.palette >= 0
       ? options.state.palette
-      : Math.max(0, Math.min(THEMES.length - 1, 3 - game.balls));
+      : game.mode === "arcade"
+        ? currentLevelConfig().palette
+        : Math.max(0, Math.min(THEMES.length - 1, 3 - game.balls));
     const next = THEMES[idx] ?? THEMES[0];
     if (next.name === activeTheme) return;
     activeTheme = next.name;

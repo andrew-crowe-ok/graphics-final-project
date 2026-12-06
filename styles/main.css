@@ -394,9 +394,330 @@
       to { box-shadow: 0 0 18px rgba(255, 196, 64, 0.95); }
     }
 
+    @keyframes hudUrgentPulse {
+      from { box-shadow: 0 0 12px rgba(255, 72, 56, 0.45), inset 0 0 8px rgba(255, 72, 56, 0.2); }
+      to { box-shadow: 0 0 24px rgba(255, 72, 56, 0.92), inset 0 0 14px rgba(255, 72, 56, 0.4); }
+    }
+
+    @keyframes countdownPop {
+      0% { transform: translate(-50%, -50%) scale(1.22); opacity: 0.42; }
+      100% { transform: translate(-50%, -50%) scale(0.96); opacity: 0.14; }
+    }
+
+    .hud-level-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--mb-grad-end);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    .hud-goal-track .hud-mb-fill {
+      background: linear-gradient(90deg, #56d8ff, #92ffdf);
+    }
+
+    .hud-timer {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 5px 14px 6px;
+      border-radius: 12px;
+      background: var(--pill-bg);
+      border: 1.5px solid rgba(var(--accent-rgb), 0.55);
+      box-shadow: 0 0 12px rgba(var(--accent-deep-rgb), 0.35), inset 0 0 8px rgba(var(--accent-rgb), 0.14);
+    }
+
+    .hud-timer.is-urgent {
+      background: rgba(42, 6, 12, 0.9);
+      border-color: #ff5648;
+      animation: hudUrgentPulse 500ms ease-in-out infinite alternate;
+    }
+
+    .hud-timer-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+    }
+
+    .hud-timer.is-urgent .hud-timer-label {
+      color: #ff9c94;
+    }
+
+    .hud-timer-value {
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+      text-shadow: 0 0 10px rgba(var(--accent-rgb), 0.75);
+    }
+
+    .hud-timer.is-urgent .hud-timer-value {
+      color: #ffe2de;
+      text-shadow: 0 0 14px rgba(255, 72, 56, 0.95);
+    }
+
+    .hud-meta {
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    .hud-balls-pill {
+      padding: 4px 10px;
+      font-size: 11.5px;
+      color: #ffe27a;
+      border-color: rgba(255, 192, 72, 0.7);
+    }
+
+    #arcadeVignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0;
+      transition: opacity 260ms ease, box-shadow 260ms ease;
+    }
+
+    #arcadeVignette.is-urgent {
+      opacity: 1;
+      box-shadow: inset 0 0 110px rgba(255, 58, 48, 0.45), inset 0 0 26px rgba(255, 86, 56, 0.4);
+    }
+
+    #hudCountdown {
+      position: fixed;
+      left: 50%;
+      top: 48%;
+      transform: translate(-50%, -50%);
+      font: 900 clamp(110px, 18vw, 210px)/1 monospace;
+      color: rgba(255, 86, 68, 0.26);
+      -webkit-text-stroke: 2px rgba(255, 128, 100, 0.42);
+      text-shadow: 0 0 36px rgba(255, 64, 48, 0.35);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    #hudCountdown.tick-pop {
+      animation: countdownPop 900ms ease-out forwards;
+    }
+
+    #hudPopups {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 3;
+    }
+
+    .world-popup {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -50%);
+      will-change: transform, opacity;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font: 800 13px/1.2 monospace;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      color: #ffe58f;
+      background: rgba(22, 14, 4, 0.84);
+      border: 1px solid rgba(255, 200, 80, 0.7);
+      text-shadow: 0 0 8px rgba(255, 192, 60, 0.75);
+    }
+
+    .world-popup[data-tone="time"] {
+      color: #8affdc;
+      background: rgba(6, 34, 30, 0.88);
+      border-color: rgba(111, 247, 208, 0.75);
+      text-shadow: 0 0 8px rgba(111, 247, 208, 0.8);
+    }
+
+    .world-popup[data-tone="multiball"] {
+      color: #fff2b2;
+      background: rgba(42, 20, 4, 0.9);
+      border-color: #ffb830;
+    }
+
+    .stage-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 48%, rgba(18, 6, 36, 0.35), rgba(4, 2, 12, 0.68));
+      pointer-events: none;
+    }
+
+    .stage-overlay[hidden],
+    #hudTimer[hidden],
+    #hudGoalTrack[hidden],
+    #hudLevelTag[hidden],
+    #hudActiveBalls[hidden],
+    #hudCountdown[hidden] {
+      display: none;
+    }
+
+    .stage-card {
+      width: min(440px, 92vw);
+      padding: 22px 24px 20px;
+      border-radius: 18px;
+      background: linear-gradient(180deg, rgba(16, 22, 54, 0.9), rgba(6, 10, 28, 0.94));
+      border: 2px solid rgba(var(--accent-rgb), 0.8);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75), 0 0 34px rgba(var(--accent-rgb), 0.32);
+      font-family: monospace;
+      text-transform: uppercase;
+      pointer-events: auto;
+    }
+
+    .stage-card.gameover {
+      border-color: rgba(255, 92, 86, 0.85);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.78), 0 0 34px rgba(255, 76, 68, 0.35);
+    }
+
+    .stage-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: var(--accent-soft);
+      text-align: center;
+    }
+
+    .stage-card.gameover .stage-kicker {
+      color: #ff9c94;
+    }
+
+    .stage-title {
+      margin-top: 4px;
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-align: center;
+      color: #ffffff;
+      text-shadow: 0 0 18px rgba(var(--accent-rgb), 0.85);
+    }
+
+    .stage-breakdown {
+      margin-top: 14px;
+      padding: 11px 0;
+      border-top: 1px solid rgba(var(--accent-rgb), 0.25);
+      border-bottom: 1px solid rgba(var(--accent-rgb), 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .stage-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--text-soft);
+    }
+
+    .stage-row strong {
+      color: #ffffff;
+      font-weight: 800;
+    }
+
+    .stage-row.bonus strong {
+      color: var(--mb-grad-end);
+    }
+
+    .stage-next {
+      margin-top: 14px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: rgba(4, 10, 24, 0.72);
+      border: 1px solid rgba(var(--accent-rgb), 0.4);
+    }
+
+    .stage-next-kicker {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--accent-soft);
+    }
+
+    .stage-next-name {
+      margin-top: 3px;
+      font-size: 17px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .stage-next-chips {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .stage-chip {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(var(--accent-rgb), 0.16);
+      border: 1px solid rgba(var(--accent-rgb), 0.45);
+      color: var(--text);
+    }
+
+    .stage-progress {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stage-progress-text {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--text-soft);
+    }
+
+    .stage-progress-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(var(--accent-rgb), 0.2);
+      overflow: hidden;
+    }
+
+    .stage-progress-fill {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--mb-grad-end));
+      transform-origin: left center;
+    }
+
+    .stage-replay-btn {
+      display: block;
+      width: 100%;
+      margin-top: 16px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font: 800 13.5px monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #ffffff;
+      background: rgba(var(--accent-rgb), 0.25);
+      border: 1.5px solid var(--accent);
+      cursor: pointer;
+    }
+
+    .stage-replay-btn:hover {
+      background: rgba(var(--accent-rgb), 0.42);
+    }
+
     #secondaryView {
       position: fixed;
-      top: calc(max(12px, env(safe-area-inset-top)) + 116px);
+      top: calc(max(12px, env(safe-area-inset-top)) + 150px);
       left: max(16px, env(safe-area-inset-left));
       z-index: 3;
       box-sizing: border-box;
@@ -430,7 +751,7 @@
        Shared button styling
        ----------------------------------------- */
 
-    #cameraBtn, #helpBtn, #optionsBtn, #musicToggle, #sfxToggle, #help button {
+    #cameraBtn, #viewFieldBtn, #insetBtn, #helpBtn, #optionsBtn, #musicToggle, #sfxToggle, #help button {
       padding: 6px 11px;
       font: 600 12px system-ui, sans-serif;
       color: var(--accent-text);
@@ -983,8 +1304,22 @@
 
     body.touch #hud {
       left: max(12px, env(safe-area-inset-left));
-      right: 206px;
-      gap: 6px;
+      right: 198px;
+      gap: 4px;
+    }
+
+    body.touch .hud-level-tag {
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+    }
+
+    body.touch .hud-timer {
+      padding: 3px 9px 4px;
+      border-radius: 10px;
+    }
+
+    body.touch .hud-timer-value {
+      font-size: 17px;
     }
 
     body.touch .hud-score-label,
@@ -1035,11 +1370,18 @@
       }
     }
 
+    body:not(.touch) #viewFieldBtn,
+    body:not(.touch) #insetBtn {
+      display: none;
+    }
+
     body.touch #secondaryView {
-      top: calc(max(12px, env(safe-area-inset-top)) + 48px);
+      top: calc(max(12px, env(safe-area-inset-top)) + 78px);
       right: max(12px, env(safe-area-inset-right));
       left: auto;
       width: clamp(104px, 16vw, 144px);
+      pointer-events: auto;
+      cursor: pointer;
     }
 
     @media (max-width: 600px) {
@@ -1053,8 +1395,11 @@
     }
 
     body.touch #cameraRow {
-      gap: 6px;
-      flex-wrap: nowrap;
+      align-self: flex-end;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      max-width: 186px;
     }
 
     body.touch #cameraRow > button {
@@ -1076,8 +1421,13 @@
       }
 
       body.touch #secondaryView {
-        top: calc(max(12px, env(safe-area-inset-top)) + 42px);
+        top: calc(max(12px, env(safe-area-inset-top)) + 44px);
         width: clamp(86px, 12vw, 112px);
+      }
+
+      body.touch #cameraRow {
+        max-width: none;
+        flex-wrap: nowrap;
       }
 
       body.touch #uiDock {

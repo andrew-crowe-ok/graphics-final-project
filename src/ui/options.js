@@ -1,14 +1,14 @@
-import { game, nextMultiballTarget, resetBall, spawnBall, teleportBall } from "../game/physics.js";
+import { game, nextMultiballTarget, resetBall, setGameMode, spawnBall, teleportBall } from "../game/physics.js";
 import { CONFORMAL_FLOOR, SKY_2D, getOrbitCamera, resetRenderTracking } from "../render/renderer.js";
 
 const DROP_POINTS = [[9.2, 29], [9.2, 60.8], [9.2, 72]];
-const DROP_KEYS = { Digit1: "0", Digit2: "1", Digit3: "2", Digit0: "plunger" };
+const FIELD_KEYS = { Digit1: 0, Digit2: 1, Digit3: 2, Digit0: -1 };
 const INSET_KEYS = { Digit1: 0, Digit2: 1, Digit3: 2, Digit0: -1 };
 
 export function createOptions({ toggleMusic, toggleSfx } = {}) {
   const state = {
     open: false,
-    speed: 1.0,
+    speed: game.mode === "arcade" ? 2.0 : 1.0,
     paused: false,
     stepPending: false,
     bloom: true,
@@ -19,8 +19,13 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
     floor: CONFORMAL_FLOOR,
     sky: SKY_2D,
     inset: -1,
+    viewField: -1,
   };
+  let onViewField = null;
 
+  const viewFieldBtn = document.getElementById("viewFieldBtn");
+  const insetBtn = document.getElementById("insetBtn");
+  const secondaryViewEl = document.getElementById("secondaryView");
   const btn = document.getElementById("optionsBtn");
   const panel = document.getElementById("optionsPanel");
   const closeBtn = document.getElementById("optionsClose");
@@ -33,7 +38,9 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
   const floorBtns = [...panel.querySelectorAll("#devFloors button")];
   const skyBtns = [...panel.querySelectorAll("#devSkyModes button")];
   const insetBtns = [...panel.querySelectorAll("#devInsetModes button")];
+  const viewFieldBtns = [...panel.querySelectorAll("#devViewFields button")];
   const spawnBtn = panel.querySelector("#devSpawnBall");
+  const modeBtns = [...panel.querySelectorAll("#devGameModes button")];
   const mirrorInput = panel.querySelector("#devMirror");
   const mirrorOutput = panel.querySelector("#devMirrorValue");
   const checkInputs = {
@@ -55,6 +62,14 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
   function setInset(value) {
     state.inset = Number(value);
     for (const b of insetBtns) b.classList.toggle("active", Number(b.dataset.inset) === state.inset);
+    if (insetBtn) insetBtn.textContent = state.inset < 0 ? "Inset: Auto" : `Inset: B${state.inset + 1}`;
+  }
+
+  function setViewField(value) {
+    state.viewField = Number(value);
+    for (const b of viewFieldBtns) b.classList.toggle("active", Number(b.dataset.viewField) === state.viewField);
+    if (viewFieldBtn) viewFieldBtn.textContent = state.viewField < 0 ? "Field: Auto" : `Field: F${state.viewField + 1}`;
+    if (state.viewField >= 0) onViewField?.(state.viewField);
   }
 
   function setPalette(value) {
@@ -117,6 +132,21 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
     resetRenderTracking();
   }
 
+  const CYCLE_ORDER = [-1, 0, 1, 2];
+  viewFieldBtn?.addEventListener("click", () => {
+    const next = CYCLE_ORDER[(CYCLE_ORDER.indexOf(state.viewField) + 1) % CYCLE_ORDER.length];
+    setViewField(next);
+    viewFieldBtn.blur();
+  });
+  const cycleInset = () => {
+    const next = CYCLE_ORDER[(CYCLE_ORDER.indexOf(state.inset) + 1) % CYCLE_ORDER.length];
+    setInset(next);
+  };
+  insetBtn?.addEventListener("click", () => { cycleInset(); insetBtn.blur(); });
+  secondaryViewEl?.addEventListener("click", () => {
+    if (document.body.classList.contains("touch")) cycleInset();
+  });
+
   btn.addEventListener("click", () => toggle());
   closeBtn.addEventListener("click", () => toggle(false));
   for (const summary of panel.querySelectorAll("summary")) {
@@ -156,10 +186,26 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
     spawnBall();
     spawnBtn.blur();
   });
+  for (const mBtn of modeBtns) {
+    mBtn.addEventListener("click", () => {
+      const prevMode = game.mode;
+      const mode = mBtn.dataset.mode;
+      setGameMode(mode);
+      if (game.mode !== prevMode) setSpeed(game.mode === "arcade" ? 2 : 1);
+      modeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === game.mode));
+      mBtn.blur();
+    });
+  }
   for (const iBtn of insetBtns) {
     iBtn.addEventListener("click", () => {
       setInset(iBtn.dataset.inset);
       iBtn.blur();
+    });
+  }
+  for (const vBtn of viewFieldBtns) {
+    vBtn.addEventListener("click", () => {
+      setViewField(vBtn.dataset.viewField);
+      vBtn.blur();
     });
   }
 
@@ -175,6 +221,8 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
     toggle,
     setSpeed,
     setPaused,
+    setViewField,
+    setOnViewField(cb) { onViewField = cb; },
     teleport,
     handleKey(code, down, shiftKey = false, key = "") {
       if (code === "KeyO" || code === "Backquote") {
@@ -233,8 +281,8 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
         if (down) setInset(INSET_KEYS[code]);
         return true;
       }
-      if (state.open && !shiftKey && code in DROP_KEYS) {
-        if (down) teleport(DROP_KEYS[code]);
+      if (!shiftKey && code in FIELD_KEYS) {
+        if (down) setViewField(FIELD_KEYS[code]);
         return true;
       }
       return false;
@@ -257,6 +305,7 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
         floor: state.floor,
         sky: state.sky,
         inset: state.inset,
+        viewField: state.viewField,
         simDt,
       };
     },
